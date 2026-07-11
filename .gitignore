@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build and generated output
+dist/
+output/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Test and browser artifacts
+.playwright-cli/
+playwright-report/
+test-results/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
