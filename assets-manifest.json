@@ -1,0 +1,270 @@
+[
+  {
+    "id": "models-boat-Textures-colormap-png",
+    "displayName": "colormap",
+    "packName": "Watercraft Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/watercraft-kit",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:55:59.149Z",
+    "originalArchiveName": "kenney_watercraft-pack.zip",
+    "originalFilePath": "Models/GLB format/Textures/colormap.png",
+    "processedFilePath": "assets/processed/models/boat/Textures/colormap.png",
+    "sha256": "311138350e74e35c5497a1bd8076a01740b7c302bed11027639fa553459a68de",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "player boat visual"
+    ]
+  },
+  {
+    "id": "models-pirate-Textures-colormap-png",
+    "displayName": "colormap",
+    "packName": "Pirate Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/pirate-kit",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:55:59.152Z",
+    "originalArchiveName": "kenney_pirate-kit.zip",
+    "originalFilePath": "Models/GLB format/Textures/colormap.png",
+    "processedFilePath": "assets/processed/models/pirate/Textures/colormap.png",
+    "sha256": "451e1d7a53b8e76f4b2ee58742e241509fee5f82cf2cee6e3f7aca86ba718abe",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "deterministic island and cannon decoration"
+    ]
+  },
+  {
+    "id": "models-boat-boat-speed-a-glb",
+    "displayName": "boat-speed-a",
+    "packName": "Watercraft Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/watercraft-kit",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:55:59.782Z",
+    "originalArchiveName": "kenney_watercraft-pack.zip",
+    "originalFilePath": "Models/GLB format/boat-speed-a.glb",
+    "processedFilePath": "assets/processed/models/boat/boat-speed-a.glb",
+    "sha256": "d6d5605408e8be888551588b4c73d2953414250e2f29864ee133e9ba5ee2e8b2",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory",
+      "glTF Transform inspected the model",
+      "Source GLB retained because optimization was not smaller"
+    ],
+    "usedFor": [
+      "player boat visual"
+    ]
+  },
+  {
+    "id": "models-pirate-rocks-a-glb",
+    "displayName": "rocks-a",
+    "packName": "Pirate Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/pirate-kit",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:00.429Z",
+    "originalArchiveName": "kenney_pirate-kit.zip",
+    "originalFilePath": "Models/GLB format/rocks-a.glb",
+    "processedFilePath": "assets/processed/models/pirate/rocks-a.glb",
+    "sha256": "acbe34950ebaca4634ed3774611bb2416ea9a490819c00a1e889852a9e119a1d",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory",
+      "glTF Transform inspected the model",
+      "Meshopt-compressed output was smaller and selected"
+    ],
+    "usedFor": [
+      "deterministic island and cannon decoration"
+    ]
+  },
+  {
+    "id": "models-pirate-palm-detailed-bend-glb",
+    "displayName": "palm-detailed-bend",
+    "packName": "Pirate Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/pirate-kit",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.068Z",
+    "originalArchiveName": "kenney_pirate-kit.zip",
+    "originalFilePath": "Models/GLB format/palm-detailed-bend.glb",
+    "processedFilePath": "assets/processed/models/pirate/palm-detailed-bend.glb",
+    "sha256": "06f9afedfb23c1cb7a418f603ad8166f7aafa69fbdd51412c5a2bd6b077e7e66",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory",
+      "glTF Transform inspected the model",
+      "Meshopt-compressed output was smaller and selected"
+    ],
+    "usedFor": [
+      "deterministic island and cannon decoration"
+    ]
+  },
+  {
+    "id": "models-pirate-cannon-glb",
+    "displayName": "cannon",
+    "packName": "Pirate Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/pirate-kit",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.708Z",
+    "originalArchiveName": "kenney_pirate-kit.zip",
+    "originalFilePath": "Models/GLB format/cannon.glb",
+    "processedFilePath": "assets/processed/models/pirate/cannon.glb",
+    "sha256": "ea4db8c214d9c695d25a60f060336a2eb3fdf37081ec32afdc0706f7018c4cb9",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory",
+      "glTF Transform inspected the model",
+      "Meshopt-compressed output was smaller and selected"
+    ],
+    "usedFor": [
+      "deterministic island and cannon decoration"
+    ]
+  },
+  {
+    "id": "audio-rollover1-ogg",
+    "displayName": "rollover1",
+    "packName": "UI Audio",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/ui-audio",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.709Z",
+    "originalArchiveName": "kenney_ui-audio.zip",
+    "originalFilePath": "Audio/rollover1.ogg",
+    "processedFilePath": "assets/processed/audio/rollover1.ogg",
+    "sha256": "4eb47e2e1540c44847b47a89825e21335c820a4e54cacf8c4c1eb5100e36af42",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "client feedback audio"
+    ]
+  },
+  {
+    "id": "audio-mouseclick1-ogg",
+    "displayName": "mouseclick1",
+    "packName": "UI Audio",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/ui-audio",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.710Z",
+    "originalArchiveName": "kenney_ui-audio.zip",
+    "originalFilePath": "Audio/mouseclick1.ogg",
+    "processedFilePath": "assets/processed/audio/mouseclick1.ogg",
+    "sha256": "ece1210c62ccae6c9ea4f4c59466d9d453d6b357c7d4b1a6c31196e5e6fea1bf",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "client feedback audio"
+    ]
+  },
+  {
+    "id": "audio-confirmation-001-ogg",
+    "displayName": "confirmation_001",
+    "packName": "Interface Sounds",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/interface-sounds",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.710Z",
+    "originalArchiveName": "kenney_interface-sounds.zip",
+    "originalFilePath": "Audio/confirmation_001.ogg",
+    "processedFilePath": "assets/processed/audio/confirmation_001.ogg",
+    "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "client feedback audio"
+    ]
+  },
+  {
+    "id": "audio-error-001-ogg",
+    "displayName": "error_001",
+    "packName": "Interface Sounds",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/interface-sounds",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.711Z",
+    "originalArchiveName": "kenney_interface-sounds.zip",
+    "originalFilePath": "Audio/error_001.ogg",
+    "processedFilePath": "assets/processed/audio/error_001.ogg",
+    "sha256": "46e67425d16339772e8d328fb36a49426c9467418686e11beeb71ff84b0f6433",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "client feedback audio"
+    ]
+  },
+  {
+    "id": "audio-impactMetal-medium-001-ogg",
+    "displayName": "impactMetal_medium_001",
+    "packName": "Impact Sounds",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.712Z",
+    "originalArchiveName": "kenney_impact-sounds.zip",
+    "originalFilePath": "Audio/impactMetal_medium_001.ogg",
+    "processedFilePath": "assets/processed/audio/impactMetal_medium_001.ogg",
+    "sha256": "e8a9eaba7c4d27422e4eeb3e6c7100d5d7dc0f83e005efc98c960adcc5265337",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "client feedback audio"
+    ]
+  },
+  {
+    "id": "audio-impactWood-medium-001-ogg",
+    "displayName": "impactWood_medium_001",
+    "packName": "Impact Sounds",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.714Z",
+    "originalArchiveName": "kenney_impact-sounds.zip",
+    "originalFilePath": "Audio/impactWood_medium_001.ogg",
+    "processedFilePath": "assets/processed/audio/impactWood_medium_001.ogg",
+    "sha256": "15271dbe8e2872dbb0ff1aeb7b12b2d2b92b7c1951c88532b9ab9158c36dfc73",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "client feedback audio"
+    ]
+  },
+  {
+    "id": "audio-impactWood-heavy-004-ogg",
+    "displayName": "impactWood_heavy_004",
+    "packName": "Impact Sounds",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0",
+    "retrievedAt": "2026-07-11T01:56:01.714Z",
+    "originalArchiveName": "kenney_impact-sounds.zip",
+    "originalFilePath": "Audio/impactWood_heavy_004.ogg",
+    "processedFilePath": "assets/processed/audio/impactWood_heavy_004.ogg",
+    "sha256": "2c647ae6bd29c72ae2523f7e16e325d8d331b75cc99ab4f637c48a0e11c34677",
+    "modifications": [
+      "Selected from the official distribution",
+      "Copied into the local processed runtime directory"
+    ],
+    "usedFor": [
+      "client feedback audio"
+    ]
+  }
+]

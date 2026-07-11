@@ -1,0 +1,21 @@
+{
+  "name": "@game/client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@colyseus/sdk": "0.17.43",
+    "@game/config": "workspace:*",
+    "@game/protocol": "workspace:*",
+    "three": "0.179.1"
+  },
+  "devDependencies": {
+    "@types/three": "0.179.0",
+    "vite": "7.0.4"
+  }
+}

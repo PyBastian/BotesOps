@@ -1,0 +1,28 @@
+export interface WorldPingEvent {
+  playerId: string;
+  x: number;
+  z: number;
+  serverTick: number;
+}
+export interface LatencyReplyMessage {
+  nonce: number;
+}
+export interface LoadoutSanitizedMessage {
+  changed: boolean;
+  loadout: import("../naval/loadout.js").PlayerLoadoutSelection;
+}
+export interface ShotAcceptedMessage {
+  clientShotSequence: number;
+  serverProjectileId: string;
+  originX: number;
+  originY: number;
+  originZ: number;
+  velocityX: number;
+  velocityY: number;
+  velocityZ: number;
+  authoritativePower: number;
+}
+export interface ShotRejectedMessage {
+  clientShotSequence: number;
+  reason: string;
+}

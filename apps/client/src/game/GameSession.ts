@@ -1,0 +1,382 @@
+import { Callbacks, type Room } from "@colyseus/sdk";
+import type { PublicGameConfig } from "@game/config/public";
+import {
+  CLIENT_INPUT_RATE,
+  AIM_NETWORK_RATE,
+  BASIC_CANNON,
+  CLIENT_MESSAGE,
+  NAVAL_CLIENT_MESSAGE,
+  NAVAL_SERVER_MESSAGE,
+  SERVER_MESSAGE,
+  type BoatInputMessage,
+  type LatencyReplyMessage,
+  type WorldState,
+  createOceanConfig,
+  type ShotAcceptedMessage,
+} from "@game/protocol";
+import { WorldRenderer } from "../rendering/WorldRenderer";
+import { BoatInputManager } from "../input/naval/BoatInputManager";
+import { BoatPrediction } from "../prediction/BoatPrediction";
+import { GameLoop } from "./GameLoop";
+import { GameHud } from "../ui/GameHud";
+import { ConnectionOverlay } from "../ui/ConnectionOverlay";
+import { LoadingOverlay } from "../ui/LoadingOverlay";
+import { AudioManager } from "../assets/AudioManager";
+import { DebugPanel } from "../ui/DebugPanel";
+import { NetworkDiagnostics } from "../network/NetworkDiagnostics";
+import { getPointerWorldAim, type AimPoint } from "../input/PointerProjector";
+import {
+  WeaponTriggerController,
+  type TriggerAction,
+} from "../input/naval/WeaponTriggerController";
+export class GameSession {
+  readonly room: Room<WorldState>;
+  private renderer: WorldRenderer;
+  private input: BoatInputManager;
+  private prediction: BoatPrediction;
+  private loop: GameLoop;
+  private hud: GameHud;
+  private overlay = new ConnectionOverlay();
+  private loading: LoadingOverlay;
+  private audio = new AudioManager();
+  private debug = new DebugPanel();
+  private debugAccumulator = 0;
+  private disposers: (() => void)[] = [];
+  private sequence = 0;
+  private sendAccumulator = 0;
+  private probeAccumulator = 0;
+  private diagnostics = new NetworkDiagnostics();
+  private weapon: WeaponTriggerController;
+  private aimSequence = 0;
+  private sailSequence = 0;
+  private aimAccumulator = 0;
+  private aimPoint: AimPoint | null = null;
+  private recoveryHeld = 0;
+  private recoverySent = false;
+  private targetHits = 0;
+  private waterImpacts = 0;
+  private islandImpacts = 0;
+  private readonly publicConfig?: PublicGameConfig;
+  constructor(
+    room: Room<WorldState>,
+    name: string,
+    container: HTMLElement,
+    leave: () => void,
+    publicConfig?: PublicGameConfig,
+  ) {
+    this.room = room;
+    this.publicConfig = publicConfig;
+    this.prediction = new BoatPrediction(publicConfig);
+    this.renderer = new WorldRenderer(container, room.sessionId, room.state, publicConfig);
+    this.loading = new LoadingOverlay();
+    this.input = new BoatInputManager(
+      this.renderer.renderer.domElement,
+      (ammo) => room.send(NAVAL_CLIENT_MESSAGE.SELECT_AMMO, { ammoId: ammo }),
+      (direction) => this.requestSail(direction),
+    );
+    this.weapon = new WeaponTriggerController((action) =>
+      this.sendTrigger(action),
+    );
+    this.hud = new GameHud(name, room.roomId, leave);
+    container.append(this.hud.element, this.overlay.element, this.loading.element, this.debug.element);
+    const unlockAudio = () => this.audio.unlock();
+    container.addEventListener("pointerdown", unlockAudio, { once: true });
+    void this.renderer.initialAssetsReady.then(() => this.loading.finish());
+    this.attach();
+    this.input.enabled = true;
+    this.loop = new GameLoop((dt) => this.update(dt));
+    this.loop.start();
+  }
+  dispose() {
+    this.input.enabled = false;
+    this.weapon.cancel();
+    this.loop.stop();
+    this.input.dispose();
+    this.disposers.splice(0).forEach((d) => d());
+    this.hud.element.remove();
+    this.overlay.element.remove();
+    this.loading.element.remove();
+    this.debug.dispose();
+    this.audio.dispose();
+    this.renderer.dispose();
+  }
+  private attach() {
+    const cb = Callbacks.get(this.room),
+      drop = () => {
+        this.input.enabled = false;
+        this.weapon.cancel();
+        this.overlay.show("Connection interrupted — reconnecting…");
+      },
+      reconnect = () => {
+        this.input.enabled = true;
+        this.overlay.hide();
+        const p = this.room.state.players.get(this.room.sessionId);
+        if (p) this.prediction.reset(p);
+      };
+    this.room.onDrop(drop);
+    this.room.onReconnect(reconnect);
+    this.disposers.push(
+      cb.onAdd("players", (p, id) => {
+        this.renderer.entities.add(id, p);
+        this.renderer.entities.update(id, p);
+        if (id === this.room.sessionId) this.prediction.reset(p);
+        this.hud.setCount(this.room.state.players.size);
+        this.disposers.push(
+          cb.onChange(p, () => {
+            this.renderer.entities.update(id, p);
+            if (id === this.room.sessionId)
+              this.prediction.reconcile(p, this.room.state);
+          }),
+        );
+      }),
+      cb.onRemove("players", (_p, id) => {
+        this.renderer.entities.remove(id);
+        this.hud.setCount(this.room.state.players.size);
+      }),
+      cb.onAdd("projectiles", (p, id) => {
+        this.renderer.entities.addProjectile(id, p);
+        this.disposers.push(
+          cb.onChange(p, () => this.renderer.entities.updateProjectile(id, p)),
+        );
+      }),
+      cb.onRemove("projectiles", (_p, id) =>
+        this.renderer.entities.removeProjectile(id),
+      ),
+      cb.onAdd("targets", (target, id) => {
+        this.renderer.entities.addTarget(id, target);
+        this.disposers.push(cb.onChange(target, () => this.renderer.entities.updateTarget(id, target)));
+      }),
+      cb.onRemove("targets", (_target, id) => this.renderer.entities.removeTarget(id)),
+      this.room.onMessage(
+        NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED,
+        (e: ShotAcceptedMessage) => {
+          if (e.clientShotSequence === this.weapon.shotSequence) {
+            const boat = this.room.state.players.get(this.room.sessionId);
+            if (boat)
+              this.weapon.accepted(boat.ammoId as "STANDARD" | "EXPLOSIVE");
+            this.renderer.entities.fire(this.room.sessionId);
+            this.audio.play("cannon-support");
+          }
+        },
+      ),
+      this.room.onMessage(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, () => {}),
+      this.room.onMessage(
+        NAVAL_SERVER_MESSAGE.WATER_IMPACT,
+        (e: { x: number; y: number; z: number }) =>
+          (this.renderer.impact(e.x, e.y, e.z, 0xb9f7ff), this.waterImpacts++, this.hud.setPlaygroundStats(this.targetHits, this.waterImpacts, this.islandImpacts), this.audio.play("water-impact")),
+      ),
+      this.room.onMessage(
+        NAVAL_SERVER_MESSAGE.LAND_IMPACT,
+        (e: { x: number; y: number; z: number }) =>
+          (this.renderer.impact(e.x, e.y, e.z, 0x8b6846), this.islandImpacts++, this.hud.setPlaygroundStats(this.targetHits, this.waterImpacts, this.islandImpacts), this.audio.play("heavy-impact")),
+      ),
+      this.room.onMessage(NAVAL_SERVER_MESSAGE.TARGET_HIT, (e: { x: number; y: number; z: number }) => {
+        this.targetHits++;
+        this.hud.setPlaygroundStats(this.targetHits, this.waterImpacts, this.islandImpacts);
+        this.renderer.impact(e.x, e.y, e.z, 0xffc15a);
+      }),
+      this.room.onMessage(
+        NAVAL_SERVER_MESSAGE.EXPLOSION,
+        (e: { x: number; y: number; z: number }) =>
+          (this.renderer.impact(e.x, e.y, e.z, 0xff6b22), this.audio.play("heavy-impact")),
+      ),
+      this.room.onMessage(
+        SERVER_MESSAGE.LATENCY_REPLY,
+        (e: LatencyReplyMessage) => this.diagnostics.receive(e.nonce),
+      ),
+      () => this.room.onDrop.remove(drop),
+      () => this.room.onReconnect.remove(reconnect),
+    );
+  }
+  private update(dt: number) {
+    this.loading.update(this.renderer.assets.progress());
+    this.debugAccumulator += dt;
+    this.sendAccumulator += dt;
+    this.aimAccumulator += dt;
+    this.probeAccumulator += dt;
+    const controls = this.input.snapshot();
+    if (controls.recover) {
+      this.recoveryHeld += dt;
+      if (this.recoveryHeld >= 2 && !this.recoverySent) {
+        this.room.send(NAVAL_CLIENT_MESSAGE.RECOVER_BOAT);
+        this.recoverySent = true;
+      }
+    } else {
+      this.recoveryHeld = 0;
+      this.recoverySent = false;
+    }
+    this.weapon.update(controls);
+    if (this.input.consumeCancellation()) this.weapon.cancel();
+    const ocean = this.createOceanConfig(),
+      projected = getPointerWorldAim(
+        controls.pointerScreenX,
+        controls.pointerScreenY,
+        this.renderer.camera.camera,
+        this.renderer.renderer.domElement,
+        ocean,
+        this.room.state.simulationTime,
+      );
+    if (projected) {
+      const half = this.room.state.mapSize / 2;
+      this.aimPoint = {
+        x: Math.max(-half, Math.min(half, projected.x)),
+        y: projected.y,
+        z: Math.max(-half, Math.min(half, projected.z)),
+      };
+      this.input.setAimWorld(this.aimPoint.x, this.aimPoint.y, this.aimPoint.z);
+    }
+    const inputRate = this.publicConfig?.networking.inputSendRateHz ?? CLIENT_INPUT_RATE;
+    const aimRate = this.publicConfig?.networking.aimSendRateHz ?? AIM_NETWORK_RATE;
+    if (this.sendAccumulator >= 1 / inputRate) {
+      const sample = this.sendAccumulator;
+      this.sendAccumulator = 0;
+      const input: BoatInputMessage = {
+        sequence: ++this.sequence,
+        throttle: controls.throttle,
+        steering: controls.steering,
+      };
+      this.room.send(NAVAL_CLIENT_MESSAGE.BOAT_INPUT, input);
+      this.prediction.apply(input, sample, this.room.state);
+    }
+    if (this.aimPoint && this.aimAccumulator >= 1 / aimRate) {
+      this.aimAccumulator = 0;
+      this.room.send(NAVAL_CLIENT_MESSAGE.WEAPON_AIM, {
+        inputSequence: ++this.aimSequence,
+        aimX: this.aimPoint.x,
+        aimY: this.aimPoint.y,
+        aimZ: this.aimPoint.z,
+      });
+    }
+    if (this.probeAccumulator >= 2) {
+      this.probeAccumulator = 0;
+      this.room.send(CLIENT_MESSAGE.LATENCY_PROBE, {
+        nonce: this.diagnostics.createProbe(),
+      });
+    }
+    const local = this.room.state.players.get(this.room.sessionId);
+    if (local) {
+      this.renderer.entities.setPredicted(
+        this.room.sessionId,
+        this.prediction.rendered,
+        local,
+      );
+      this.renderer.camera.follow(
+        this.prediction.rendered.x,
+        this.prediction.rendered.y,
+        this.prediction.rendered.z,
+        this.prediction.rendered.yaw,
+        this.prediction.rendered.pitch,
+        this.prediction.rendered.roll,
+        dt,
+        this.aimPoint ?? undefined,
+        controls.secondaryPressed,
+      );
+      const aimState = this.cursorState(local);
+      if (this.aimPoint)
+        this.renderer.updateAim(
+          this.aimPoint,
+          aimState,
+          local,
+          this.weapon.charge,
+        );
+      const half = this.room.state.mapSize / 2,
+        border = Math.max(Math.abs(local.x), Math.abs(local.z)) > half - 10;
+      this.hud.update(
+        local,
+        this.weapon.charge,
+        aimState,
+        this.weapon.reloading,
+        this.room.state.turbulence,
+        border,
+        this.room.state,
+      );
+      if (this.debugAccumulator >= 0.5) {
+        this.debugAccumulator = 0;
+        const render = this.renderer.diagnostics();
+        this.debug.update({
+          fps: Math.round(1 / Math.max(dt, 0.001)),
+          room: this.room.roomId,
+          session: this.room.sessionId,
+          players: this.room.state.players.size,
+          tick: this.room.state.serverTick,
+          sequence: this.sequence,
+          acknowledged: local.lastProcessedInputSequence,
+          pending: this.prediction.pendingCount,
+          rtt: this.diagnostics.rtt,
+          state: `water ${Math.round(this.room.state.turbulence * 100)}%`,
+          authoritative: { x: local.x, z: local.z },
+          predicted: { x: this.prediction.rendered.x, z: this.prediction.rendered.z },
+          correction: Math.hypot(local.x - this.prediction.rendered.x, local.z - this.prediction.rendered.z),
+          assets: render,
+        });
+      }
+    }
+    this.renderer.render(dt, this.room.state.simulationTime);
+  }
+
+  private createOceanConfig() {
+    const physics = this.publicConfig?.ocean.physics;
+    const seaState = this.publicConfig?.ocean.seaStates[this.room.state.seaState];
+    return createOceanConfig(this.room.state.oceanSeed || this.room.state.mapSeed, this.room.state.turbulence, physics, seaState?.amplitudeMultiplier ?? 1, seaState?.speedMultiplier ?? 1);
+  }
+  private sendTrigger(action: TriggerAction) {
+    const message = {
+      weaponSlot: "PRIMARY",
+      clientShotSequence: action.sequence,
+    };
+    this.room.send(
+      action.type === "START"
+        ? NAVAL_CLIENT_MESSAGE.TRIGGER_START
+        : action.type === "RELEASE"
+          ? NAVAL_CLIENT_MESSAGE.TRIGGER_RELEASE
+          : NAVAL_CLIENT_MESSAGE.TRIGGER_CANCEL,
+      message,
+    );
+  }
+
+  private requestSail(direction: -1 | 1) {
+    const boat = this.room.state.players.get(this.room.sessionId);
+    if (!boat || !boat.alive || !this.publicConfig?.features.sailing) return;
+    const current = (boat.targetSailState || boat.sailState || "FURLED") as "FURLED" | "HALF" | "FULL";
+    const states = direction < 0 ? { FULL: "HALF", HALF: "FURLED" } : { FURLED: "HALF", HALF: "FULL" };
+    const target = states[current as keyof typeof states];
+    if (!target) return;
+    this.room.send(NAVAL_CLIENT_MESSAGE.SET_SAIL_STATE, { sailState: target, inputSequence: ++this.sailSequence });
+  }
+  private cursorState(
+    boat: import("@game/protocol").PlayerState,
+  ):
+    | "VALID"
+    | "OUT_OF_RANGE"
+    | "OUTSIDE_WEAPON_ARC"
+    | "RELOADING"
+    | "OBSTRUCTED" {
+    if (this.weapon.reloading) return "RELOADING";
+    if (!this.aimPoint) return "OUT_OF_RANGE";
+    const weapon = this.publicConfig?.weapons.definitions[boat.weaponDefinitionId] ?? BASIC_CANNON;
+    const dx = this.aimPoint.x - boat.x,
+      dz = this.aimPoint.z - boat.z,
+      distance = Math.hypot(dx, dz);
+    if (distance > 140) return "OUT_OF_RANGE";
+    const relative = Math.atan2(
+      Math.sin(Math.atan2(dx, dz) - boat.rotationY),
+      Math.cos(Math.atan2(dx, dz) - boat.rotationY),
+    );
+    if (
+      relative < weapon.minimumRelativeYaw ||
+      relative > weapon.maximumRelativeYaw
+    )
+      return "OUTSIDE_WEAPON_ARC";
+    if (
+      this.room.state.islands.some(
+        (i) =>
+          Math.hypot(
+            this.aimPoint!.x - i.centerX,
+            this.aimPoint!.z - i.centerZ,
+          ) < i.radius,
+      )
+    )
+      return "OBSTRUCTED";
+    return "VALID";
+  }
+}

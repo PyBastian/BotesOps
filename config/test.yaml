@@ -1,0 +1,12 @@
+environment:
+  name: test
+  production: false
+
+logging:
+  level: warn
+
+testing:
+  deterministic_seed: 12345
+
+assets:
+  hotlinking_allowed: false

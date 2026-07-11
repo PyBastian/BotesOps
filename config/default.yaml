@@ -1,0 +1,551 @@
+# Central game configuration. Keep secrets out of this file; use deployment
+# environment variables or a secret manager for credentials and private keys.
+config_version: 1
+
+game:
+  version: "0.1.0"
+  protocol_version: 1
+
+environment:
+  name: development
+  production: false
+
+server:
+  host: "0.0.0.0"
+  port: 2567
+  playground_enabled: true
+  monitoring_enabled: true
+  metrics_enabled: false
+  tick_rate_hz: 30
+  fixed_delta_seconds: 0.03333333333333333
+  patch_rate_ms: 50
+  max_clients: 8
+  max_messages_per_second: 60
+  reconnection_window_seconds: 25
+  client_dist: "apps/client/dist"
+
+networking:
+  input_send_rate_hz: 30
+  aim_send_rate_hz: 20
+  interpolation_delay_ms: 100
+  max_input_queue: 64
+  max_sequence_jump: 10000
+  max_prediction_buffer: 120
+  room_code_length: 6
+  room_code_alphabet: "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+room:
+  max_players: 8
+
+room_settings:
+  allowed_overrides:
+    - map.preset
+    - map.size
+    - ocean.sea_state
+    - islands.coverage
+    - room.max_players
+    - playground.player_damage_enabled
+    - playground.boat_collision_enabled
+    - playground.environmental_targets_enabled
+    - playground.automatic_respawn_enabled
+    - wind.preset
+    - wind.direction_mode
+
+wind:
+  enabled: true
+  preset: normal
+  direction_mode: slow_shifting
+  seed: 9217
+  base_direction_deg: 35
+  presets:
+    still:
+      base_speed: 0.5
+      minimum_speed: 0.0
+      maximum_speed: 1.5
+      direction_variation_deg: 5
+      direction_change_speed: 0.01
+      gust_frequency: 0.0
+      gust_strength: 0.0
+      gust_duration_seconds: 0.0
+    light:
+      base_speed: 3.0
+      minimum_speed: 1.5
+      maximum_speed: 5.0
+      direction_variation_deg: 12
+      direction_change_speed: 0.018
+      gust_frequency: 0.08
+      gust_strength: 0.18
+      gust_duration_seconds: 2.5
+    normal:
+      base_speed: 6.0
+      minimum_speed: 3.5
+      maximum_speed: 8.5
+      direction_variation_deg: 20
+      direction_change_speed: 0.025
+      gust_frequency: 0.14
+      gust_strength: 0.28
+      gust_duration_seconds: 3.0
+    strong:
+      base_speed: 9.0
+      minimum_speed: 6.0
+      maximum_speed: 13.0
+      direction_variation_deg: 28
+      direction_change_speed: 0.035
+      gust_frequency: 0.20
+      gust_strength: 0.40
+      gust_duration_seconds: 3.5
+    gale:
+      base_speed: 13.0
+      minimum_speed: 9.0
+      maximum_speed: 18.0
+      direction_variation_deg: 38
+      direction_change_speed: 0.05
+      gust_frequency: 0.28
+      gust_strength: 0.58
+      gust_duration_seconds: 4.0
+
+map:
+  default_preset: standard
+  preset: standard
+  size: 300
+  min_size: 120
+  max_size: 600
+  presets:
+    standard:
+      size: 300
+      island_coverage: 0.10
+      spawn_distance: 66
+    wide:
+      size: 420
+      island_coverage: 0.09
+      spawn_distance: 92
+    compact:
+      size: 180
+      island_coverage: 0.11
+      spawn_distance: 40
+
+ocean:
+  default_sea_state: normal
+  sea_state: normal
+  sea_states:
+    calm:
+      turbulence: 0.15
+      amplitude_multiplier: 0.65
+      speed_multiplier: 0.75
+    normal:
+      turbulence: 0.45
+      amplitude_multiplier: 1.0
+      speed_multiplier: 1.0
+    rough:
+      turbulence: 0.70
+      amplitude_multiplier: 1.55
+      speed_multiplier: 1.30
+    storm:
+      turbulence: 1.0
+      amplitude_multiplier: 2.1
+      speed_multiplier: 1.65
+  physics:
+    sea_level: 0
+    components:
+      - { direction_x: 1, direction_z: 0.2, amplitude: 0.32, wavelength: 18, speed: 0.75, steepness: 0.4, phase: 0 }
+      - { direction_x: -0.3, direction_z: 1, amplitude: 0.22, wavelength: 12, speed: 0.95, steepness: 0.3, phase: 1.7 }
+      - { direction_x: 0.7, direction_z: -0.8, amplitude: 0.16, wavelength: 8, speed: 1.2, steepness: 0.25, phase: 3.1 }
+      - { direction_x: -1, direction_z: -0.5, amplitude: 0.11, wavelength: 6, speed: 1.45, steepness: 0.2, phase: 4.4 }
+      - { direction_x: 0.2, direction_z: 1, amplitude: 0.08, wavelength: 4.5, speed: 1.8, steepness: 0.18, phase: 5.2 }
+      - { direction_x: -0.8, direction_z: 0.4, amplitude: 0.06, wavelength: 3.2, speed: 2.1, steepness: 0.15, phase: 0.8 }
+  visual:
+    deep_color: "#063c55"
+    shallow_color: "#16a6b6"
+    horizon_color: "#72bdc8"
+    target_geometry_segments: 128
+
+islands:
+  coverage: 0.10
+  min_coverage: 0.05
+  max_coverage: 0.15
+  shallow_water_distance: 8
+  collision_distance: 1.35
+  count: 10
+
+boats:
+  default_definition_id: BALANCED_SKIF
+  definitions:
+    BALANCED_SKIF:
+      id: BALANCED_SKIF
+      display_name: Balanced Skiff
+      enabled: true
+      max_health: 100
+      max_forward_speed: 15
+      max_reverse_speed: 5
+      acceleration: 8
+      reverse_acceleration: 5
+      drag: 1.5
+      turn_rate: 1.65
+      lateral_resistance: 4
+      turbulence_resistance: 0.55
+      length: 4
+      width: 1.8
+      mass_class: 1
+      handling:
+        mass: 1
+        forward_acceleration: 8
+        reverse_acceleration: 4.2
+        maximum_forward_speed: 15
+        maximum_reverse_speed: 6.5
+        forward_drag: 1.35
+        lateral_drag: 3.8
+        angular_drag: 2.2
+        minimum_steering_authority: 0.16
+        maximum_steering_authority: 1
+        steering_reference_speed: 7
+        wave_drift_multiplier: 0.32
+        wave_yaw_multiplier: 0.3
+        shallow_water_drag_multiplier: 1.8
+        shoreline_bounce: 0.24
+        buoyancy:
+          sample_points:
+            - { x: -0.62, y: -0.6, z: 1.2, strength: 0.9 }
+            - { x: 0.62, y: -0.6, z: 1.2, strength: 0.9 }
+            - { x: -0.62, y: -0.6, z: 0.1, strength: 1 }
+            - { x: 0.62, y: -0.6, z: 0.1, strength: 1 }
+            - { x: -0.55, y: -0.6, z: -1.2, strength: 0.9 }
+            - { x: 0.55, y: -0.6, z: -1.2, strength: 0.9 }
+          buoyancy_spring: 24
+          buoyancy_damping: 5.2
+          rotational_spring: 8
+          rotational_damping: 3.6
+          maximum_pitch: 0.4363323129985824
+          maximum_roll: 0.5235987755982988
+          water_drag: 1
+          submerged_drag_multiplier: 1.35
+        assist:
+          auto_stability: 0.55
+          steering_recovery: 0.35
+          maximum_wave_impulse: 2.8
+          maximum_angular_velocity: 1.65
+          minimum_control_authority: 0.12
+      sailing:
+        supports_sail: true
+        sail_power: 1.0
+        sail_area: 1.0
+        crosswind_resistance: 0.75
+        wind_roll_resistance: 0.75
+        rowing_power_multiplier: 1.0
+        sailing_speed_multiplier: 1.0
+        mast_height: 4.4
+        sail_visual_definition_id: standard_sloop
+
+weapons:
+  default_weapon_id: BASIC_CANNON
+  definitions:
+    BASIC_CANNON:
+      id: BASIC_CANNON
+      display_name: Deck cannon
+      enabled: true
+      category: CANNON
+      trigger_mode: CHARGE_RELEASE
+      compatible_ammunition_ids: [STANDARD, EXPLOSIVE]
+      fire_cooldown_seconds: 1.25
+      minimum_charge_seconds: 0.1
+      maximum_charge_seconds: 1.8
+      minimum_power: 0.35
+      maximum_power: 1
+      yaw_speed: 2.8
+      pitch_speed: 1.8
+      minimum_pitch: 0.08726646259971647
+      maximum_pitch: 1.2217304763960306
+      minimum_relative_yaw: -2.792526803190927
+      maximum_relative_yaw: 2.792526803190927
+      minimum_muzzle_speed: 18
+      maximum_muzzle_speed: 45
+
+ammunition:
+  default_ammunition_id: STANDARD
+  definitions:
+    STANDARD:
+      id: STANDARD
+      display_name: Standard
+      enabled: true
+      behavior: BALLISTIC
+      radius: 0.25
+      gravity_scale: 1
+      drag: 0.015
+      base_damage: 34
+      splash_radius: 2
+      splash_damage: 8
+      lifetime_seconds: 8
+      reload_seconds: 1.25
+      effect_id: water-impact
+    EXPLOSIVE:
+      id: EXPLOSIVE
+      display_name: Explosive
+      enabled: true
+      behavior: EXPLOSIVE
+      radius: 0.32
+      gravity_scale: 1.05
+      drag: 0.018
+      base_damage: 22
+      splash_radius: 7
+      splash_damage: 30
+      lifetime_seconds: 8
+      reload_seconds: 1.6
+      effect_id: explosion
+
+projectiles:
+  max_active_per_player: 8
+  max_active_per_room: 48
+  boundary_multiplier: 0.60
+
+playground:
+  player_damage_enabled: false
+  boat_collision_enabled: true
+  environmental_targets_enabled: true
+  automatic_respawn_enabled: true
+
+sailing:
+  enabled: true
+  default_state: furled
+  transition:
+    furled_to_half_seconds: 0.7
+    half_to_full_seconds: 1.0
+    full_to_half_seconds: 0.7
+    half_to_furled_seconds: 0.8
+    minimum_change_interval_seconds: 0.25
+  states:
+    furled: { deployment: 0.0, wind_force_multiplier: 0.0, lateral_force_multiplier: 0.05, steering_multiplier: 1.0, stability_multiplier: 1.0, drag_multiplier: 1.0 }
+    half: { deployment: 0.55, wind_force_multiplier: 0.60, lateral_force_multiplier: 0.45, steering_multiplier: 0.92, stability_multiplier: 0.90, drag_multiplier: 1.04 }
+    full: { deployment: 1.0, wind_force_multiplier: 1.0, lateral_force_multiplier: 1.0, steering_multiplier: 0.78, stability_multiplier: 0.72, drag_multiplier: 1.10 }
+  efficiency:
+    direct_tailwind: 1.0
+    rear_quarter: 1.10
+    crosswind: 0.70
+    front_quarter: 0.25
+    direct_headwind: 0.04
+    smoothing: 0.16
+  physics:
+    forward_force_multiplier: 1.0
+    lateral_force_multiplier: 0.34
+    yaw_torque_multiplier: 0.12
+    roll_torque_multiplier: 0.22
+    maximum_sail_bonus_speed: 7.0
+    absolute_maximum_speed: 17.0
+    soft_speed_limit_start: 15.0
+    headwind_drag_multiplier: 1.22
+    airborne_force_multiplier: 0.18
+    shallow_water_force_multiplier: 0.65
+  visual:
+    maximum_boom_angle_deg: 55
+    boom_smoothing: 0.12
+    sail_flutter_strength: 0.12
+    sail_flutter_speed: 2.8
+    strong_wind_bend_strength: 0.32
+
+rowing:
+  enabled: true
+  stamina_enabled: false
+  forward_force: 5.0
+  reverse_force: 2.5
+  maximum_forward_speed: 8.0
+  maximum_reverse_speed: 4.0
+  force_falloff_start_speed: 5.5
+  force_at_maximum_speed: 0.15
+  steering_assistance: 0.18
+  animation_rate: 1.0
+
+damage:
+  minimum: 0
+  maximum: 100
+  maximum_single_hit: 100
+  direct_multiplier: 1
+  splash_multiplier: 1
+  round_to: 1
+  friendly_fire: false
+  environmental_enabled: true
+
+collisions:
+  boat_radius: 0.35
+  boat_distance: 1.7
+  maximum_impulse: 5
+  restitution: 1.1
+  shoreline_bounce: 0.24
+  damage_enabled: false
+
+respawn:
+  delay_seconds: 4
+  immunity_seconds: 2
+  recovery_cooldown_seconds: 5
+  recovery_immunity_seconds: 1.5
+
+spawn:
+  boundary_margin: 2
+  minimum_island_distance: 10
+  minimum_boat_distance: 12
+
+targets:
+  enabled: true
+  count: 6
+  respawn_seconds: 4
+
+rendering:
+  target_fps: 60
+  minimum_acceptable_fps: 30
+  dynamic_quality: true
+  sample_window_seconds: 2
+  quality_cooldown_seconds: 5
+  default_quality: medium
+  quality_presets:
+    low: { pixel_ratio: 1, shadows: false, effects: false, caustics: false, water_segments: 64, crest_foam: false }
+    medium: { pixel_ratio: 1.5, shadows: true, effects: true, caustics: false, water_segments: 96, crest_foam: true }
+    high: { pixel_ratio: 2, shadows: true, effects: true, caustics: true, water_segments: 128, crest_foam: true }
+
+audio:
+  enabled: true
+  master_volume: 1
+  spatial_audio: true
+
+ui:
+  theme: dark_fantasy_naval
+  show_diagnostics: true
+  show_playground_stats: true
+  sailing_hud:
+    enabled: true
+    show_wind_direction: true
+    show_relative_wind: true
+    show_wind_speed: true
+    show_gusts: true
+    show_sail_efficiency: true
+    show_propulsion_breakdown: true
+    show_key_hints: true
+  motion:
+    reduced_motion_available: true
+    default_reduced_motion: false
+  scale:
+    default: 1.0
+    minimum: 0.8
+    maximum: 1.3
+
+customization:
+  enabled: true
+  sail:
+    enabled: true
+    allow_color: true
+    allow_pattern: true
+    allow_emblem: true
+    allow_rope_color: true
+    default_sail_color_id: BONE
+    default_sail_pattern_id: PLAIN
+    default_sail_emblem_id: NONE
+    default_rope_color_id: NATURAL
+    colors:
+      - { id: BONE, display_name: Bone, value: 14274749 }
+      - { id: ASH, display_name: Ash, value: 10066329 }
+      - { id: STORM_BLUE, display_name: Storm Blue, value: 4476515 }
+      - { id: MUTED_CRIMSON, display_name: Muted Crimson, value: 8076854 }
+      - { id: DARK_GREEN, display_name: Dark Green, value: 3505215 }
+      - { id: WEATHERED_BLACK, display_name: Weathered Black, value: 1381654 }
+    patterns:
+      - { id: PLAIN, display_name: Plain }
+      - { id: VERTICAL_STRIPE, display_name: Vertical Stripe }
+      - { id: SPLIT_CLOTH, display_name: Split Cloth }
+      - { id: FADED_CHEVRON, display_name: Faded Chevron }
+      - { id: WEATHERED_BORDER, display_name: Weathered Border }
+      - { id: DARK_GEOMETRIC_MARK, display_name: Dark Geometric Mark }
+    emblems:
+      - { id: NONE, display_name: None }
+      - { id: ANCHOR, display_name: Anchor }
+      - { id: EYE, display_name: Eye }
+      - { id: KRAKEN, display_name: Kraken }
+      - { id: BROKEN_COMPASS, display_name: Broken Compass }
+      - { id: WAVE, display_name: Wave }
+      - { id: MOON, display_name: Moon }
+      - { id: HARPOON, display_name: Harpoon }
+    rope_colors:
+      - { id: NATURAL, display_name: Natural, value: 11908533 }
+      - { id: TARRED, display_name: Tarred, value: 1381654 }
+      - { id: CRIMSON, display_name: Crimson, value: 8076854 }
+  default_hull_color_id: OCEAN_BLUE
+  default_secondary_color_id: WHITE
+  default_trim_color_id: BRASS
+  default_hull_pattern_id: CENTRAL_STRIPE
+  default_emblem_id: ANCHOR
+  default_weapon_finish_id: DARK_IRON
+  hull_colors:
+    - { id: OCEAN_BLUE, display_name: Ocean Blue, value: 1478584 }
+    - { id: DEEP_RED, display_name: Deep Red, value: 12144462 }
+    - { id: FOREST_GREEN, display_name: Forest Green, value: 4098143 }
+    - { id: WARM_YELLOW, display_name: Warm Yellow, value: 14263367 }
+    - { id: GRAPHITE, display_name: Graphite, value: 3367511 }
+    - { id: IVORY, display_name: Ivory, value: 15130566 }
+    - { id: PURPLE, display_name: Purple, value: 7759272 }
+    - { id: ORANGE, display_name: Orange, value: 14053432 }
+  secondary_colors:
+    - { id: WHITE, display_name: White, value: 16118505 }
+    - { id: BLACK, display_name: Black, value: 1516333 }
+    - { id: STEEL, display_name: Steel, value: 7443862 }
+    - { id: SAND, display_name: Sand, value: 13216120 }
+    - { id: DARK_NAVY, display_name: Dark Navy, value: 1064266 }
+  trim_colors:
+    - { id: BRASS, display_name: Brass, value: 13936734 }
+    - { id: STEEL, display_name: Steel, value: 10103986 }
+    - { id: WHITE, display_name: White, value: 16054257 }
+    - { id: BLACK, display_name: Black, value: 1582641 }
+  hull_patterns:
+    - { id: SOLID, display_name: Solid }
+    - { id: CENTRAL_STRIPE, display_name: Central Stripe }
+    - { id: DOUBLE_STRIPE, display_name: Double Stripe }
+    - { id: SPLIT_HULL, display_name: Split Hull }
+    - { id: WARNING_STRIPE, display_name: Warning Stripe }
+    - { id: CAMOUFLAGE, display_name: Simple Camouflage }
+  emblems:
+    - { id: NONE, display_name: None }
+    - { id: ANCHOR, display_name: Anchor }
+    - { id: WAVE, display_name: Wave }
+    - { id: SKULL, display_name: Skull }
+    - { id: COMPASS, display_name: Compass }
+    - { id: SHARK, display_name: Shark }
+    - { id: LIGHTNING, display_name: Lightning }
+    - { id: SHIELD, display_name: Shield }
+  weapon_finishes:
+    - { id: DARK_IRON, display_name: Dark Iron, value: 1582898, roughness: 0.42, metalness: 0.82, env_map_intensity: 0.8 }
+    - { id: WEATHERED_STEEL, display_name: Weathered Steel, value: 6646651, roughness: 0.62, metalness: 0.74, env_map_intensity: 0.75 }
+    - { id: BRASS, display_name: Brass, value: 12157762, roughness: 0.4, metalness: 0.85, env_map_intensity: 0.9 }
+    - { id: PAINTED_NAVY, display_name: Painted Navy, value: 1925751, roughness: 0.52, metalness: 0.42, env_map_intensity: 0.65 }
+    - { id: PAINTED_RED, display_name: Painted Red, value: 11157571, roughness: 0.52, metalness: 0.42, env_map_intensity: 0.65 }
+    - { id: INDUSTRIAL_YELLOW, display_name: Industrial Yellow, value: 13739058, roughness: 0.5, metalness: 0.5, env_map_intensity: 0.7 }
+    - { id: BLACK_METAL, display_name: Black Metal, value: 926235, roughness: 0.3, metalness: 0.92, env_map_intensity: 0.9 }
+
+feature_flags:
+  customization: true
+  sailing: true
+  wind: true
+  rowing: true
+  dark_fantasy_ui: true
+  sail_customization: true
+  advanced_water_visuals: true
+  spatial_audio: true
+  development_tuning_panel: true
+
+diagnostics:
+  enabled_in_development: true
+  fps_sample_window_seconds: 2
+
+logging:
+  level: info
+  development_only_payloads: true
+
+assets:
+  hotlinking_allowed: false
+  base_path: /assets
+
+security:
+  allowed_origins: ["http://localhost:5173"]
+  rate_limiting_enabled: true
+  arbitrary_asset_urls: false
+  arbitrary_shader_source: false
+
+integrations:
+  # Steam app ID is not a secret. Publisher keys and private credentials never belong here.
+  steam_app_id: 0
+
+testing:
+  deterministic_seed: 12345

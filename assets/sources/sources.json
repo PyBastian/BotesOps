@@ -1,0 +1,65 @@
+[
+  {
+    "id": "kenney-watercraft-kit",
+    "packName": "Watercraft Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/watercraft-kit",
+    "archiveUrl": "https://kenney.nl/media/pages/assets/watercraft-kit/a335cfed49-1713519620/kenney_watercraft-pack.zip",
+    "archiveName": "kenney_watercraft-pack.zip",
+    "license": "CC0"
+  },
+  {
+    "id": "kenney-pirate-kit",
+    "packName": "Pirate Kit",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/pirate-kit",
+    "archiveUrl": "https://kenney.nl/media/pages/assets/pirate-kit/e6d4bb1525-1771333093/kenney_pirate-kit.zip",
+    "archiveName": "kenney_pirate-kit.zip",
+    "license": "CC0"
+  },
+  {
+    "id": "kenney-ui-pack",
+    "packName": "UI Pack",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/ui-pack",
+    "archiveUrl": "https://kenney.nl/media/pages/assets/ui-pack/f651646eab-1718203990/kenney_ui-pack.zip",
+    "archiveName": "kenney_ui-pack.zip",
+    "license": "CC0"
+  },
+  {
+    "id": "kenney-input-prompts",
+    "packName": "Input Prompts",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/input-prompts",
+    "archiveUrl": "https://kenney.nl/media/pages/assets/input-prompts/8de120163f-1777890371/kenney_input-prompts_1.5.zip",
+    "archiveName": "kenney_input-prompts_1.5.zip",
+    "license": "CC0"
+  },
+  {
+    "id": "kenney-ui-audio",
+    "packName": "UI Audio",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/ui-audio",
+    "archiveUrl": "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip",
+    "archiveName": "kenney_ui-audio.zip",
+    "license": "CC0"
+  },
+  {
+    "id": "kenney-interface-sounds",
+    "packName": "Interface Sounds",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/interface-sounds",
+    "archiveUrl": "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip",
+    "archiveName": "kenney_interface-sounds.zip",
+    "license": "CC0"
+  },
+  {
+    "id": "kenney-impact-sounds",
+    "packName": "Impact Sounds",
+    "creator": "Kenney",
+    "officialSourcePage": "https://kenney.nl/assets/impact-sounds",
+    "archiveUrl": "https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip",
+    "archiveName": "kenney_impact-sounds.zip",
+    "license": "CC0"
+  }
+]
