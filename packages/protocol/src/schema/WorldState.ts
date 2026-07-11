@@ -2,7 +2,12 @@ import { MapSchema, Schema, type } from "@colyseus/schema";
 import { WORLD_DEPTH, WORLD_WIDTH } from "../constants.js";
 import { PlayerState } from "./PlayerState.js";
 import { ArraySchema, MapSchema as SchemaMap } from "@colyseus/schema";
-import { IslandState, ProjectileState, TargetState, WindStateSchema } from "./NavalState.js";
+import {
+  IslandState,
+  ProjectileState,
+  TargetState,
+  WindStateSchema,
+} from "./NavalState.js";
 export class WorldState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type("number") worldWidth = WORLD_WIDTH;

@@ -53,19 +53,55 @@ const COLORS = [
   0xf0abfc,
 ];
 const loadoutCatalog = {
-  boatIds: new Set(Object.values(gameConfig.boats.definitions).filter((definition) => definition.enabled).map((definition) => definition.id)),
-  weaponIds: new Set(Object.values(gameConfig.weapons.definitions).filter((definition) => definition.enabled).map((definition) => definition.id)),
-  ammunitionIds: new Set(Object.values(gameConfig.ammunition.definitions).filter((definition) => definition.enabled).map((definition) => definition.id)),
-  hullColorIds: new Set(gameConfig.customization.hull_colors.map((definition) => definition.id)),
-  secondaryColorIds: new Set(gameConfig.customization.secondary_colors.map((definition) => definition.id)),
-  trimColorIds: new Set(gameConfig.customization.trim_colors.map((definition) => definition.id)),
-  hullPatternIds: new Set(gameConfig.customization.hull_patterns.map((definition) => definition.id)),
-  emblemIds: new Set(gameConfig.customization.emblems.map((definition) => definition.id)),
-  weaponFinishIds: new Set(gameConfig.customization.weapon_finishes.map((definition) => definition.id)),
-  sailColorIds: new Set(gameConfig.customization.sail.colors.map((definition) => definition.id)),
-  sailPatternIds: new Set(gameConfig.customization.sail.patterns.map((definition) => definition.id)),
-  sailEmblemIds: new Set(gameConfig.customization.sail.emblems.map((definition) => definition.id)),
-  ropeColorIds: new Set(gameConfig.customization.sail.rope_colors.map((definition) => definition.id)),
+  boatIds: new Set(
+    Object.values(gameConfig.boats.definitions)
+      .filter((definition) => definition.enabled)
+      .map((definition) => definition.id),
+  ),
+  weaponIds: new Set(
+    Object.values(gameConfig.weapons.definitions)
+      .filter((definition) => definition.enabled)
+      .map((definition) => definition.id),
+  ),
+  ammunitionIds: new Set(
+    Object.values(gameConfig.ammunition.definitions)
+      .filter((definition) => definition.enabled)
+      .map((definition) => definition.id),
+  ),
+  hullColorIds: new Set(
+    gameConfig.customization.hull_colors.map((definition) => definition.id),
+  ),
+  secondaryColorIds: new Set(
+    gameConfig.customization.secondary_colors.map(
+      (definition) => definition.id,
+    ),
+  ),
+  trimColorIds: new Set(
+    gameConfig.customization.trim_colors.map((definition) => definition.id),
+  ),
+  hullPatternIds: new Set(
+    gameConfig.customization.hull_patterns.map((definition) => definition.id),
+  ),
+  emblemIds: new Set(
+    gameConfig.customization.emblems.map((definition) => definition.id),
+  ),
+  weaponFinishIds: new Set(
+    gameConfig.customization.weapon_finishes.map((definition) => definition.id),
+  ),
+  sailColorIds: new Set(
+    gameConfig.customization.sail.colors.map((definition) => definition.id),
+  ),
+  sailPatternIds: new Set(
+    gameConfig.customization.sail.patterns.map((definition) => definition.id),
+  ),
+  sailEmblemIds: new Set(
+    gameConfig.customization.sail.emblems.map((definition) => definition.id),
+  ),
+  ropeColorIds: new Set(
+    gameConfig.customization.sail.rope_colors.map(
+      (definition) => definition.id,
+    ),
+  ),
   defaults: {
     boatDefinitionId: gameConfig.boats.default_definition_id,
     weaponDefinitionId: gameConfig.weapons.default_weapon_id,
@@ -117,17 +153,42 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     this.codes = new RoomCodeService(this.presence);
     this.roomId = await this.codes.reserve();
     const requested = validateNavalSettings(options.settings);
-    const seed = hashSeed(typeof requested.mapSeed === "string" ? requested.mapSeed : this.roomId);
-    this.roomConfig = withRoomSeed(createRoomConfig(gameConfig, requested), seed);
+    const seed = hashSeed(
+      typeof requested.mapSeed === "string" ? requested.mapSeed : this.roomId,
+    );
+    this.roomConfig = withRoomSeed(
+      createRoomConfig(gameConfig, requested),
+      seed,
+    );
     const s = this.roomConfig;
     const runtimeWind = toRuntimeWindDefinition(gameConfig);
-    this.windDefinition = { enabled: runtimeWind.enabled, preset: runtimeWind.presets[s.wind.preset]!, seed: runtimeWind.seed ^ s.ocean.seed, baseDirectionDeg: runtimeWind.baseDirectionDeg, directionMode: s.wind.direction_mode };
+    this.windDefinition = {
+      enabled: runtimeWind.enabled,
+      preset: runtimeWind.presets[s.wind.preset]!,
+      seed: runtimeWind.seed ^ s.ocean.seed,
+      baseDirectionDeg: runtimeWind.baseDirectionDeg,
+      directionMode: s.wind.direction_mode,
+    };
     this.sailingDefinition = toRuntimeSailingDefinition(gameConfig);
     this.rowingDefinition = toRuntimeRowingDefinition(gameConfig);
-    this.oceanConfig = createOceanConfig(s.ocean.seed, s.ocean.turbulence, {
-      seaLevel: gameConfig.ocean.physics.sea_level,
-      components: gameConfig.ocean.physics.components.map((component) => ({ directionX: component.direction_x, directionZ: component.direction_z, amplitude: component.amplitude, wavelength: component.wavelength, speed: component.speed, steepness: component.steepness, phase: component.phase })),
-    }, s.ocean.amplitude_multiplier, s.ocean.speed_multiplier);
+    this.oceanConfig = createOceanConfig(
+      s.ocean.seed,
+      s.ocean.turbulence,
+      {
+        seaLevel: gameConfig.ocean.physics.sea_level,
+        components: gameConfig.ocean.physics.components.map((component) => ({
+          directionX: component.direction_x,
+          directionZ: component.direction_z,
+          amplitude: component.amplitude,
+          wavelength: component.wavelength,
+          speed: component.speed,
+          steepness: component.steepness,
+          phase: component.phase,
+        })),
+      },
+      s.ocean.amplitude_multiplier,
+      s.ocean.speed_multiplier,
+    );
     this.maxClients = s.room.max_players;
     this.patchRate = s.server.patch_rate_ms;
     this.maxMessagesPerSecond = gameConfig.server.max_messages_per_second;
@@ -152,9 +213,15 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     });
     Object.assign(this.state.wind, calculateWindState(this.windDefinition, 0));
     this.state.islands.push(
-      ...generateIslands(s.map.size, s.islands.coverage, this.state.mapSeed, gameConfig.islands.count),
+      ...generateIslands(
+        s.map.size,
+        s.islands.coverage,
+        this.state.mapSeed,
+        gameConfig.islands.count,
+      ),
     );
-    if (this.state.environmentalTargetsEnabled && gameConfig.targets.enabled) this.spawnTargets();
+    if (this.state.environmentalTargetsEnabled && gameConfig.targets.enabled)
+      this.spawnTargets();
     this.onMessage(NAVAL_CLIENT_MESSAGE.BOAT_INPUT, (client, payload) => {
       const current = this.navalRuntime.inputs.get(client.sessionId);
       const input = validateBoatInput(payload, current?.sequence ?? -1);
@@ -218,18 +285,37 @@ export class WorldRoom extends Room<{ state: WorldState }> {
         boat.ammoId = ammo;
     });
     this.onMessage(NAVAL_CLIENT_MESSAGE.SET_SAIL_STATE, (client, payload) => {
-      const message = validateSailState(payload, this.navalRuntime.sailSequences.get(client.sessionId) ?? -1);
+      const message = validateSailState(
+        payload,
+        this.navalRuntime.sailSequences.get(client.sessionId) ?? -1,
+      );
       const boat = this.state.players.get(client.sessionId);
-      if (!message || !boat?.alive || !gameConfig.feature_flags.sailing || !gameConfig.sailing.enabled || !this.boatSupportsSail(boat.boatDefinitionId)) return;
+      if (
+        !message ||
+        !boat?.alive ||
+        !gameConfig.feature_flags.sailing ||
+        !gameConfig.sailing.enabled ||
+        !this.boatSupportsSail(boat.boatDefinitionId)
+      )
+        return;
       const now = this.state.simulationTime;
-      if (now < (this.navalRuntime.sailCooldownUntil.get(client.sessionId) ?? 0)) return;
+      if (
+        now < (this.navalRuntime.sailCooldownUntil.get(client.sessionId) ?? 0)
+      )
+        return;
       if (boat.sailState !== boat.targetSailState) return;
       const current = boat.targetSailState as SailState;
       if (!isAdjacentSailState(current, message.sailState)) return;
       boat.targetSailState = message.sailState;
       boat.sailTransitionStartedAtTick = this.state.serverTick;
-      this.navalRuntime.sailSequences.set(client.sessionId, message.inputSequence);
-      this.navalRuntime.sailCooldownUntil.set(client.sessionId, now + this.sailingDefinition.transition.minimumChangeIntervalSeconds);
+      this.navalRuntime.sailSequences.set(
+        client.sessionId,
+        message.inputSequence,
+      );
+      this.navalRuntime.sailCooldownUntil.set(
+        client.sessionId,
+        now + this.sailingDefinition.transition.minimumChangeIntervalSeconds,
+      );
     });
     this.onMessage(NAVAL_CLIENT_MESSAGE.RECOVER_BOAT, (client) => {
       recoverBoat(this, client.sessionId);
@@ -258,15 +344,33 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     const name = validateDisplayName(options.displayName);
     if (!name.ok) throw new Error(name.error);
     const normalized = sanitizePlayerLoadout(options.loadout, loadoutCatalog);
-    const requestedBoat = gameConfig.boats.definitions[normalized.loadout.boatDefinitionId];
-    const requestedWeapon = gameConfig.weapons.definitions[normalized.loadout.weaponDefinitionId];
-    const requestedAmmo = gameConfig.ammunition.definitions[normalized.loadout.ammunitionDefinitionId];
-    const boatId = requestedBoat?.enabled ? requestedBoat.id : gameConfig.boats.default_definition_id;
-    const weaponId = requestedWeapon?.enabled ? requestedWeapon.id : gameConfig.weapons.default_weapon_id;
-    const ammoId = requestedAmmo?.enabled && gameConfig.weapons.definitions[weaponId]!.compatible_ammunition_ids.includes(requestedAmmo.id)
-      ? requestedAmmo.id
-      : gameConfig.ammunition.default_ammunition_id;
-    const loadout = { ...normalized.loadout, boatDefinitionId: boatId, weaponDefinitionId: weaponId, ammunitionDefinitionId: ammoId };
+    const requestedBoat =
+      gameConfig.boats.definitions[normalized.loadout.boatDefinitionId];
+    const requestedWeapon =
+      gameConfig.weapons.definitions[normalized.loadout.weaponDefinitionId];
+    const requestedAmmo =
+      gameConfig.ammunition.definitions[
+        normalized.loadout.ammunitionDefinitionId
+      ];
+    const boatId = requestedBoat?.enabled
+      ? requestedBoat.id
+      : gameConfig.boats.default_definition_id;
+    const weaponId = requestedWeapon?.enabled
+      ? requestedWeapon.id
+      : gameConfig.weapons.default_weapon_id;
+    const ammoId =
+      requestedAmmo?.enabled &&
+      gameConfig.weapons.definitions[
+        weaponId
+      ]!.compatible_ammunition_ids.includes(requestedAmmo.id)
+        ? requestedAmmo.id
+        : gameConfig.ammunition.default_ammunition_id;
+    const loadout = {
+      ...normalized.loadout,
+      boatDefinitionId: boatId,
+      weaponDefinitionId: weaponId,
+      ammunitionDefinitionId: ammoId,
+    };
     const cosmetics = normalized.loadout.cosmeticProfile;
     const boatDefinition = gameConfig.boats.definitions[boatId]!;
     const boat = new PlayerState(),
@@ -275,7 +379,11 @@ export class WorldRoom extends Room<{ state: WorldState }> {
         this.state.mapSize,
         [...this.state.islands],
         this.state.players.values(),
-        { islandDistance: gameConfig.spawn.minimum_island_distance, boatDistance: gameConfig.spawn.minimum_boat_distance, spawnDistance: this.roomConfig.map.spawn_distance },
+        {
+          islandDistance: gameConfig.spawn.minimum_island_distance,
+          boatDistance: gameConfig.spawn.minimum_boat_distance,
+          spawnDistance: this.roomConfig.map.spawn_distance,
+        },
       );
     Object.assign(boat, {
       id: client.sessionId,
@@ -310,10 +418,17 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       grounded: false,
       inShallowWater: false,
     });
-    boat.color = gameConfig.customization.hull_colors.find((color) => color.id === cosmetics.hullColorId)?.value ?? boat.color;
+    boat.color =
+      gameConfig.customization.hull_colors.find(
+        (color) => color.id === cosmetics.hullColorId,
+      )?.value ?? boat.color;
     this.state.players.set(client.sessionId, boat);
     client.send(NAVAL_SERVER_MESSAGE.LOADOUT_SANITIZED, {
-      changed: normalized.changed || boatId !== normalized.loadout.boatDefinitionId || weaponId !== normalized.loadout.weaponDefinitionId || ammoId !== normalized.loadout.ammunitionDefinitionId,
+      changed:
+        normalized.changed ||
+        boatId !== normalized.loadout.boatDefinitionId ||
+        weaponId !== normalized.loadout.weaponDefinitionId ||
+        ammoId !== normalized.loadout.ammunitionDefinitionId,
       loadout,
     });
     this.navalRuntime.invulnerableUntil.set(
@@ -325,7 +440,10 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     const boat = this.state.players.get(client.sessionId);
     if (boat) boat.connected = false;
     this.cancel(client.sessionId);
-    void this.allowReconnection(client, gameConfig.server.reconnection_window_seconds);
+    void this.allowReconnection(
+      client,
+      gameConfig.server.reconnection_window_seconds,
+    );
   }
   onReconnect(client: Client) {
     const boat = this.state.players.get(client.sessionId);
@@ -339,9 +457,15 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       mapSize: this.state.mapSize,
       turbulencePreset: `${Math.round(this.state.turbulence * 100)}% sea state`,
       islandCoverage: this.state.islandCoverage,
-      allowedBoatIds: Object.values(gameConfig.boats.definitions).filter((definition) => definition.enabled).map((definition) => definition.id),
-      allowedWeaponIds: Object.values(gameConfig.weapons.definitions).filter((definition) => definition.enabled).map((definition) => definition.id),
-      allowedAmmunitionIds: Object.values(gameConfig.ammunition.definitions).filter((definition) => definition.enabled).map((definition) => definition.id),
+      allowedBoatIds: Object.values(gameConfig.boats.definitions)
+        .filter((definition) => definition.enabled)
+        .map((definition) => definition.id),
+      allowedWeaponIds: Object.values(gameConfig.weapons.definitions)
+        .filter((definition) => definition.enabled)
+        .map((definition) => definition.id),
+      allowedAmmunitionIds: Object.values(gameConfig.ammunition.definitions)
+        .filter((definition) => definition.enabled)
+        .map((definition) => definition.id),
       matchState: "WAITING",
       joinable: this.state.players.size < this.maxClients,
     };
@@ -367,11 +491,19 @@ export class WorldRoom extends Room<{ state: WorldState }> {
   }
   private spawnTargets() {
     for (let i = 0; i < gameConfig.targets.count; i++) {
-      const angle = (i / Math.max(1, gameConfig.targets.count)) * Math.PI * 2 + 0.4;
+      const angle =
+        (i / Math.max(1, gameConfig.targets.count)) * Math.PI * 2 + 0.4;
       const distance = this.state.mapSize * 0.22 + (i % 2) * 18;
       const x = Math.sin(angle) * distance;
       const z = Math.cos(angle) * distance;
-      if (this.state.islands.some((island) => Math.hypot(x - island.centerX, z - island.centerZ) < island.radius + 10)) continue;
+      if (
+        this.state.islands.some(
+          (island) =>
+            Math.hypot(x - island.centerX, z - island.centerZ) <
+            island.radius + 10,
+        )
+      )
+        continue;
       const target = new TargetState();
       Object.assign(target, { id: `target-${i}`, x, z });
       this.state.targets.set(target.id, target);
@@ -400,5 +532,9 @@ export class WorldRoom extends Room<{ state: WorldState }> {
 }
 
 function isAdjacentSailState(current: SailState, target: SailState) {
-  return (current === "FURLED" && target === "HALF") || (current === "HALF" && (target === "FURLED" || target === "FULL")) || (current === "FULL" && target === "HALF");
+  return (
+    (current === "FURLED" && target === "HALF") ||
+    (current === "HALF" && (target === "FURLED" || target === "FULL")) ||
+    (current === "FULL" && target === "HALF")
+  );
 }

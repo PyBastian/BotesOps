@@ -44,9 +44,16 @@ export class CustomizationPreviewRenderer {
   private frame = 0;
   private previewSail: SailState = "FULL";
 
-  constructor(private readonly container: HTMLElement, selection: PlayerLoadoutSelection) {
+  constructor(
+    private readonly container: HTMLElement,
+    selection: PlayerLoadoutSelection,
+  ) {
     this.element.className = "preview-canvas";
-    this.renderer = new WebGLRenderer({ canvas: this.element, antialias: true, alpha: true });
+    this.renderer = new WebGLRenderer({
+      canvas: this.element,
+      antialias: true,
+      alpha: true,
+    });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.outputColorSpace = "srgb";
     this.renderer.toneMapping = 4;
@@ -66,11 +73,17 @@ export class CustomizationPreviewRenderer {
     workshop.position.y = -0.38;
     workshop.receiveShadow = true;
     this.scene.add(workshop);
-    const dock = new Mesh(new BoxGeometry(12, 0.28, 3.2), new MeshStandardMaterial({ color: 0x2b2527, roughness: 0.92 }));
+    const dock = new Mesh(
+      new BoxGeometry(12, 0.28, 3.2),
+      new MeshStandardMaterial({ color: 0x2b2527, roughness: 0.92 }),
+    );
     dock.position.set(0, -0.1, -3.4);
     this.scene.add(dock);
     for (const x of [-4.6, 4.6]) {
-      const post = new Mesh(new BoxGeometry(0.28, 3.8, 0.28), new MeshStandardMaterial({ color: 0x19171a, roughness: 0.9 }));
+      const post = new Mesh(
+        new BoxGeometry(0.28, 3.8, 0.28),
+        new MeshStandardMaterial({ color: 0x19171a, roughness: 0.9 }),
+      );
       post.position.set(x, 1.8, -3.4);
       this.scene.add(post);
       const lantern = new PointLight(0xc58a52, 1.8, 8, 2);
@@ -101,12 +114,24 @@ export class CustomizationPreviewRenderer {
       sailDeployment: 1,
     });
     this.player = new PlayerEntity(this.playerState, false);
-    this.player.setWind({ directionX: 0.65, directionZ: 0.76, speed: 7, gustMultiplier: 1.1, simulationTime: 0 });
+    this.player.setWind({
+      directionX: 0.65,
+      directionZ: 0.76,
+      speed: 7,
+      gustMultiplier: 1.1,
+      simulationTime: 0,
+    });
     this.scene.add(this.player.root);
     this.setSelection(selection);
     this.ready = Promise.all([
-      this.assets.loadModel("boat-speed-a").then((model) => this.player.setBoatTemplate(model)).catch(() => undefined),
-      this.assets.loadModel("cannon").then((model) => this.player.setCannonTemplate(model)).catch(() => undefined),
+      this.assets
+        .loadModel("boat-speed-a")
+        .then((model) => this.player.setBoatTemplate(model))
+        .catch(() => undefined),
+      this.assets
+        .loadModel("cannon")
+        .then((model) => this.player.setCannonTemplate(model))
+        .catch(() => undefined),
     ]).then(() => undefined);
     this.element.addEventListener("pointerdown", this.pointerDown);
     this.element.addEventListener("pointermove", this.pointerMove);
@@ -139,7 +164,10 @@ export class CustomizationPreviewRenderer {
       sailEmblemId: selection.sailCosmeticProfile.sailEmblemId,
       ropeColorId: selection.sailCosmeticProfile.ropeColorId,
     });
-    this.player.setCosmetics(selection.cosmeticProfile, selection.sailCosmeticProfile);
+    this.player.setCosmetics(
+      selection.cosmeticProfile,
+      selection.sailCosmeticProfile,
+    );
     this.setPreviewSail(this.previewSail);
   }
 
@@ -173,11 +201,20 @@ export class CustomizationPreviewRenderer {
   private pointerMove = (event: PointerEvent) => {
     const bounds = this.element.getBoundingClientRect();
     const aimYaw = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2.2;
-    const aimPitch = Math.max(0.08, Math.min(1.05, 0.42 + (0.5 - (event.clientY - bounds.top) / bounds.height) * 0.8));
+    const aimPitch = Math.max(
+      0.08,
+      Math.min(
+        1.05,
+        0.42 + (0.5 - (event.clientY - bounds.top) / bounds.height) * 0.8,
+      ),
+    );
     this.player.setPreviewAim(aimYaw, aimPitch);
     if (this.pointerId !== event.pointerId) return;
     this.angle -= (event.clientX - this.previousX) * 0.008;
-    this.elevation = Math.max(0.18, Math.min(1.15, this.elevation + (event.clientY - this.previousY) * 0.006));
+    this.elevation = Math.max(
+      0.18,
+      Math.min(1.15, this.elevation + (event.clientY - this.previousY) * 0.006),
+    );
     this.previousX = event.clientX;
     this.previousY = event.clientY;
     this.inactive = 0;
@@ -189,27 +226,34 @@ export class CustomizationPreviewRenderer {
 
   private wheel = (event: WheelEvent) => {
     event.preventDefault();
-    this.distance = Math.max(6, Math.min(17, this.distance + Math.sign(event.deltaY) * 0.7));
+    this.distance = Math.max(
+      6,
+      Math.min(17, this.distance + Math.sign(event.deltaY) * 0.7),
+    );
     this.inactive = 0;
   };
 
   private keydown = (event: KeyboardEvent) => {
-    if (event.key.toLowerCase() === "q") this.setPreviewSail(this.previewSail === "FULL" ? "HALF" : "FURLED");
-    if (event.key.toLowerCase() === "e") this.setPreviewSail(this.previewSail === "FURLED" ? "HALF" : "FULL");
+    if (event.key.toLowerCase() === "q")
+      this.setPreviewSail(this.previewSail === "FULL" ? "HALF" : "FURLED");
+    if (event.key.toLowerCase() === "e")
+      this.setPreviewSail(this.previewSail === "FURLED" ? "HALF" : "FULL");
   };
 
   private setPreviewSail(state: SailState) {
     this.previewSail = state;
     this.playerState.sailState = state;
     this.playerState.targetSailState = state;
-    this.playerState.sailDeployment = state === "FURLED" ? 0 : state === "HALF" ? 0.5 : 1;
+    this.playerState.sailDeployment =
+      state === "FURLED" ? 0 : state === "HALF" ? 0.5 : 1;
     this.player.setState(this.playerState);
   }
 
   private render = (now: number) => {
     const time = now * 0.001;
     this.inactive += 1 / 60;
-    if (this.inactive > 1.5 && this.pointerId === undefined) this.angle += 0.0018;
+    if (this.inactive > 1.5 && this.pointerId === undefined)
+      this.angle += 0.0018;
     this.camera.position.set(
       Math.sin(this.angle) * this.distance,
       2.2 + Math.sin(this.elevation) * this.distance * 0.42,
@@ -218,7 +262,13 @@ export class CustomizationPreviewRenderer {
     this.camera.lookAt(new Vector3(0, 0.85, 0));
     this.player.root.rotation.x = Math.sin(time * 0.9) * 0.035;
     this.player.root.rotation.z = Math.cos(time * 0.7) * 0.045;
-    this.player.setWind({ directionX: 0.65, directionZ: 0.76, speed: 7, gustMultiplier: 1.05 + Math.sin(time * 0.8) * 0.12, simulationTime: time });
+    this.player.setWind({
+      directionX: 0.65,
+      directionZ: 0.76,
+      speed: 7,
+      gustMultiplier: 1.05 + Math.sin(time * 0.8) * 0.12,
+      simulationTime: time,
+    });
     this.player.step(1 / 60);
     this.ocean.update(time);
     this.renderer.render(this.scene, this.camera);

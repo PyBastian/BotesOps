@@ -68,7 +68,11 @@ export function pointInIsland(
     island.radius + padding
   );
 }
-export function sampleIslandSignedDistance(island: IslandState, x: number, z: number) {
+export function sampleIslandSignedDistance(
+  island: IslandState,
+  x: number,
+  z: number,
+) {
   return Math.hypot(x - island.centerX, z - island.centerZ) - island.radius;
 }
 export function sampleIslandHeight(island: IslandState, x: number, z: number) {
@@ -85,7 +89,11 @@ export function safeSpawn(
   mapSize: number,
   islands: IslandState[],
   players: Iterable<{ x: number; z: number }>,
-  options: { islandDistance?: number; boatDistance?: number; spawnDistance?: number } = {},
+  options: {
+    islandDistance?: number;
+    boatDistance?: number;
+    spawnDistance?: number;
+  } = {},
 ) {
   const candidates = Array.from({ length: 16 }, (_, i) => {
     const a = ((i + index) * Math.PI * 2) / 16;
@@ -95,8 +103,13 @@ export function safeSpawn(
   return (
     candidates.find(
       (p) =>
-        !islands.some((i) => pointInIsland(p.x, p.z, i, options.islandDistance ?? 8)) &&
-        ![...players].some((b) => Math.hypot(p.x - b.x, p.z - b.z) < (options.boatDistance ?? 12)),
+        !islands.some((i) =>
+          pointInIsland(p.x, p.z, i, options.islandDistance ?? 8),
+        ) &&
+        ![...players].some(
+          (b) =>
+            Math.hypot(p.x - b.x, p.z - b.z) < (options.boatDistance ?? 12),
+        ),
     ) ?? { x: 0, z: 0 }
   );
 }

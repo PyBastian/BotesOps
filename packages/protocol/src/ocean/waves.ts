@@ -45,22 +45,24 @@ export function createOceanConfig(
     seed,
     seaLevel: physics?.seaLevel ?? 0,
     turbulence: t,
-    components: physics?.components.map((component) => ({
-      ...component,
-      amplitude: component.amplitude * amplitudeMultiplier * (1 + t * 1.8),
-      speed: component.speed * speedMultiplier,
-    })) ?? DIRECTIONS.slice(0, 5).map(([x, z], i) => {
-      const length = Math.hypot(x, z);
-      return {
-        directionX: x / length,
-        directionZ: z / length,
-        amplitude: (0.18 + i * 0.055) * (1 + t * 1.8),
-        wavelength: 12 + i * 7,
-        speed: 0.7 + i * 0.13 + t * 0.35,
-        steepness: 0.12 + t * 0.25,
-        phase: (seed * (i + 3) * 0.618) % 6.283,
-      };
-    }),
+    components:
+      physics?.components.map((component) => ({
+        ...component,
+        amplitude: component.amplitude * amplitudeMultiplier * (1 + t * 1.8),
+        speed: component.speed * speedMultiplier,
+      })) ??
+      DIRECTIONS.slice(0, 5).map(([x, z], i) => {
+        const length = Math.hypot(x, z);
+        return {
+          directionX: x / length,
+          directionZ: z / length,
+          amplitude: (0.18 + i * 0.055) * (1 + t * 1.8),
+          wavelength: 12 + i * 7,
+          speed: 0.7 + i * 0.13 + t * 0.35,
+          steepness: 0.12 + t * 0.25,
+          phase: (seed * (i + 3) * 0.618) % 6.283,
+        };
+      }),
   };
 }
 export function sampleOceanSurface(

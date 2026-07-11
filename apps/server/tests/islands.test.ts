@@ -33,7 +33,15 @@ describe("island generation", () => {
   it("reports signed shoreline distance", () => {
     const [island] = generateIslands(300, 0.1, 12);
     expect(island).toBeDefined();
-    expect(sampleIslandSignedDistance(island!, island!.centerX, island!.centerZ)).toBeLessThan(0);
-    expect(sampleIslandSignedDistance(island!, island!.centerX + island!.radius + 8, island!.centerZ)).toBeGreaterThan(0);
+    expect(
+      sampleIslandSignedDistance(island!, island!.centerX, island!.centerZ),
+    ).toBeLessThan(0);
+    expect(
+      sampleIslandSignedDistance(
+        island!,
+        island!.centerX + island!.radius + 8,
+        island!.centerZ,
+      ),
+    ).toBeGreaterThan(0);
   });
 });

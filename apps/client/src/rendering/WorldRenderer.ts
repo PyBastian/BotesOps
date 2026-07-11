@@ -41,8 +41,12 @@ import { CameraController } from "./CameraController";
 import { EntityManager } from "./EntityManager";
 import { OceanRenderer } from "./naval/OceanRenderer";
 import { disposeObject } from "./ResourceTracker";
+import type { GraphicsSettings } from "../profile/PlayerProfile";
 
-interface ActiveEffect { mesh: Mesh; age: number; }
+interface ActiveEffect {
+  mesh: Mesh;
+  age: number;
+}
 
 function islandRandom(seed: number) {
   let value = seed >>> 0;
@@ -75,40 +79,86 @@ export class WorldRenderer {
   private qualityCooldownSeconds = 0;
   private effectsEnabled = true;
   private crestFoamEnabled = true;
+  private readonly maximumPixelRatio: number;
+  private readonly shadowsAllowed: boolean;
 
   constructor(
     private readonly container: HTMLElement,
     localId: string,
     state: WorldState,
     private readonly publicConfig?: PublicGameConfig,
+    graphicsSettings?: GraphicsSettings,
   ) {
     this.state = state;
     const seaState = publicConfig?.ocean.seaStates[state.seaState];
-    this.oceanConfig = createOceanConfig(state.oceanSeed || state.mapSeed, state.turbulence, publicConfig?.ocean.physics, seaState?.amplitudeMultiplier ?? 1, seaState?.speedMultiplier ?? 1);
-    const quality = publicConfig?.rendering.qualityPresets[publicConfig.rendering.defaultQuality];
-    this.qualityIds = publicConfig ? Object.keys(publicConfig.rendering.qualityPresets) : [];
-    this.qualityIndex = Math.max(0, this.qualityIds.indexOf(publicConfig?.rendering.defaultQuality ?? ""));
-    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, quality?.pixelRatio ?? 2));
+    this.oceanConfig = createOceanConfig(
+      state.oceanSeed || state.mapSeed,
+      state.turbulence,
+      publicConfig?.ocean.physics,
+      seaState?.amplitudeMultiplier ?? 1,
+      seaState?.speedMultiplier ?? 1,
+    );
+    const quality =
+      publicConfig?.rendering.qualityPresets[
+        publicConfig.rendering.defaultQuality
+      ];
+    this.qualityIds = publicConfig
+      ? Object.keys(publicConfig.rendering.qualityPresets)
+      : [];
+    this.qualityIndex = Math.max(
+      0,
+      this.qualityIds.indexOf(publicConfig?.rendering.defaultQuality ?? ""),
+    );
+    this.maximumPixelRatio = graphicsSettings?.maxPixelRatio ?? 2;
+    this.shadowsAllowed = graphicsSettings?.shadowsEnabled ?? true;
+    this.renderer = new WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    this.renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio,
+        quality?.pixelRatio ?? 2,
+        this.maximumPixelRatio,
+      ),
+    );
     this.renderer.outputColorSpace = "srgb";
     this.renderer.toneMapping = 4;
     this.renderer.toneMappingExposure = 1.05;
-    this.renderer.shadowMap.enabled = quality?.shadows ?? true;
+    this.renderer.shadowMap.enabled =
+      (quality?.shadows ?? true) && this.shadowsAllowed;
     this.effectsEnabled = quality?.effects ?? true;
     this.crestFoamEnabled = quality?.crestFoam ?? true;
     this.renderer.shadowMap.type = 1;
     this.renderer.domElement.className = "game-canvas";
     container.prepend(this.renderer.domElement);
 
-    this.scene.background = new Color(0x83b6c4);
-    this.scene.fog = new Fog(0x83b6c4, state.mapSize * 0.3, state.mapSize * 0.88);
+    const sky =
+      state.turbulence >= 0.85
+        ? 0x07131e
+        : state.turbulence >= 0.6
+          ? 0x102633
+          : state.turbulence >= 0.3
+            ? 0x1c3440
+            : 0x324a52;
+    this.scene.background = new Color(sky);
+    this.scene.fog = new Fog(
+      sky,
+      state.mapSize * (0.2 + (1 - state.turbulence) * 0.12),
+      state.mapSize * (0.62 + (1 - state.turbulence) * 0.24),
+    );
     this.camera = new CameraController(container);
     this.entities = new EntityManager(this.scene, localId);
-    this.ocean = new OceanRenderer(state.mapSize, this.oceanConfig, quality?.waterSegments ?? 128);
+    this.ocean = new OceanRenderer(
+      state.mapSize,
+      this.oceanConfig,
+      quality?.waterSegments ?? 128,
+      publicConfig?.ocean.visual,
+    );
     this.scene.add(this.ocean.mesh, this.decorations);
-    this.scene.add(new HemisphereLight(0xc8f1ff, 0x345165, 1.35));
-    this.scene.add(new AmbientLight(0xd8f4ff, 0.55));
-    const sun = new DirectionalLight(0xffe5bd, 2.4);
+    this.scene.add(new HemisphereLight(0xa7cbd4, 0x151923, 1.15));
+    this.scene.add(new AmbientLight(0x7499a6, 0.32));
+    const sun = new DirectionalLight(0xd8e4dc, 1.8);
     sun.position.set(-70, 110, 50);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -120,13 +170,24 @@ export class WorldRenderer {
 
     this.aimCursor = new Mesh(
       new RingGeometry(0.55, 0.75, 24),
-      new MeshBasicMaterial({ color: 0x72f1b8, transparent: true, opacity: 0.9, side: DoubleSide }),
+      new MeshBasicMaterial({
+        color: 0x72f1b8,
+        transparent: true,
+        opacity: 0.9,
+        side: DoubleSide,
+      }),
     );
     this.aimCursor.rotation.x = -Math.PI / 2;
     this.scene.add(this.aimCursor);
     this.trajectory = new Line(
       new BufferGeometry(),
-      new LineDashedMaterial({ color: 0xd5f6ff, dashSize: 1, gapSize: 0.7, transparent: true, opacity: 0.72 }),
+      new LineDashedMaterial({
+        color: 0xd5f6ff,
+        dashSize: 1,
+        gapSize: 0.7,
+        transparent: true,
+        opacity: 0.72,
+      }),
     );
     this.scene.add(this.trajectory);
     this.buildIslands(state);
@@ -134,12 +195,26 @@ export class WorldRenderer {
     this.buildEffectPool(quality?.effects === false ? 6 : 18);
 
     this.initialAssetsReady = Promise.all([
-      this.assets.loadModel("boat-speed-a").then((model) => this.entities.setBoatTemplate(model)).catch((error) => { if (import.meta.env.DEV) console.warn(error); }),
-      this.assets.loadModel("cannon").then((model) => this.entities.setCannonTemplate(model)).catch((error) => { if (import.meta.env.DEV) console.warn(error); }),
-    ]).then(() => { void this.loadDecorations(); });
+      this.assets
+        .loadModel("boat-speed-a")
+        .then((model) => this.entities.setBoatTemplate(model))
+        .catch((error) => {
+          if (import.meta.env.DEV) console.warn(error);
+        }),
+      this.assets
+        .loadModel("cannon")
+        .then((model) => this.entities.setCannonTemplate(model))
+        .catch((error) => {
+          if (import.meta.env.DEV) console.warn(error);
+        }),
+    ]).then(() => {
+      void this.loadDecorations();
+    });
 
     window.addEventListener("resize", this.resize);
-    this.renderer.domElement.addEventListener("wheel", this.wheel, { passive: true });
+    this.renderer.domElement.addEventListener("wheel", this.wheel, {
+      passive: true,
+    });
     this.resize();
   }
 
@@ -155,8 +230,14 @@ export class WorldRenderer {
       });
       shape.closePath();
       const sand = new Mesh(
-        new ExtrudeGeometry(shape, { depth: 0.28, bevelEnabled: true, bevelSize: 0.55, bevelThickness: 0.12, steps: 1 }),
-        new MeshStandardMaterial({ color: 0xc9ad78, roughness: 0.94 }),
+        new ExtrudeGeometry(shape, {
+          depth: 0.28,
+          bevelEnabled: true,
+          bevelSize: 0.55,
+          bevelThickness: 0.12,
+          steps: 1,
+        }),
+        new MeshStandardMaterial({ color: 0x75664f, roughness: 0.94 }),
       );
       sand.rotation.x = Math.PI / 2;
       sand.position.set(island.centerX, 0.1, island.centerZ);
@@ -173,8 +254,14 @@ export class WorldRenderer {
       });
       hill.closePath();
       const land = new Mesh(
-        new ExtrudeGeometry(hill, { depth: island.height, bevelEnabled: true, bevelSize: 0.35, bevelThickness: 0.15, steps: 1 }),
-        new MeshStandardMaterial({ color: 0x648755, roughness: 0.92 }),
+        new ExtrudeGeometry(hill, {
+          depth: island.height,
+          bevelEnabled: true,
+          bevelSize: 0.35,
+          bevelThickness: 0.15,
+          steps: 1,
+        }),
+        new MeshStandardMaterial({ color: 0x344c3d, roughness: 0.92 }),
       );
       land.rotation.x = Math.PI / 2;
       land.position.set(island.centerX, island.height + 0.22, island.centerZ);
@@ -183,7 +270,12 @@ export class WorldRenderer {
       this.decorations.add(land);
       const foam = new Mesh(
         new RingGeometry(island.radius * 0.82, island.radius * 1.04, 48),
-        new MeshBasicMaterial({ color: 0xd8f4e6, transparent: true, opacity: 0.2, depthWrite: false }),
+        new MeshBasicMaterial({
+          color: 0xd8f4e6,
+          transparent: true,
+          opacity: 0.2,
+          depthWrite: false,
+        }),
       );
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(island.centerX, 0.16, island.centerZ);
@@ -194,7 +286,11 @@ export class WorldRenderer {
       for (let i = 0; i < 5; i++) {
         const angle = random() * Math.PI * 2;
         const distance = island.radius * (0.22 + random() * 0.55);
-        const matrix = new Matrix4().makeScale(0.8 + random() * 0.6, 0.6 + random() * 0.7, 0.8 + random() * 0.6);
+        const matrix = new Matrix4().makeScale(
+          0.8 + random() * 0.6,
+          0.6 + random() * 0.7,
+          0.8 + random() * 0.6,
+        );
         matrix.setPosition(
           island.centerX + Math.cos(angle) * distance,
           island.height + 0.38,
@@ -207,7 +303,7 @@ export class WorldRenderer {
     if (rockMatrices.length) {
       const rocks = new InstancedMesh(
         new DodecahedronGeometry(1, 0),
-        new MeshStandardMaterial({ color: 0x66706a, roughness: 0.96 }),
+        new MeshStandardMaterial({ color: 0x4b5553, roughness: 0.96 }),
         rockMatrices.length,
       );
       rockMatrices.forEach((matrix, index) => rocks.setMatrixAt(index, matrix));
@@ -219,14 +315,34 @@ export class WorldRenderer {
 
   private buildBoundary(size: number) {
     const markers = [new Group(), new Group()];
-    const red = new MeshStandardMaterial({ color: 0xdb5d4d, emissive: 0x260b09, roughness: 0.44 });
-    const gold = new MeshStandardMaterial({ color: 0xd9ae54, emissive: 0x2a1c05, roughness: 0.44 });
-    const redMesh = new InstancedMesh(new CylinderGeometry(0.25, 0.38, 0.75, 8), red, 20);
-    const goldMesh = new InstancedMesh(new CylinderGeometry(0.25, 0.38, 0.75, 8), gold, 20);
+    const red = new MeshStandardMaterial({
+      color: 0xdb5d4d,
+      emissive: 0x260b09,
+      roughness: 0.44,
+    });
+    const gold = new MeshStandardMaterial({
+      color: 0xd9ae54,
+      emissive: 0x2a1c05,
+      roughness: 0.44,
+    });
+    const redMesh = new InstancedMesh(
+      new CylinderGeometry(0.25, 0.38, 0.75, 8),
+      red,
+      20,
+    );
+    const goldMesh = new InstancedMesh(
+      new CylinderGeometry(0.25, 0.38, 0.75, 8),
+      gold,
+      20,
+    );
     const half = size / 2;
     for (let i = 0; i < 20; i++) {
       const angle = (i / 20) * Math.PI * 2;
-      const matrix = new Matrix4().makeTranslation(Math.cos(angle) * half, 0.38, Math.sin(angle) * half);
+      const matrix = new Matrix4().makeTranslation(
+        Math.cos(angle) * half,
+        0.38,
+        Math.sin(angle) * half,
+      );
       (i % 2 ? goldMesh : redMesh).setMatrixAt(Math.floor(i / 2), matrix);
     }
     redMesh.castShadow = false;
@@ -240,7 +356,11 @@ export class WorldRenderer {
     for (let i = 0; i < count; i++) {
       const mesh = new Mesh(
         new SphereGeometry(0.4, 10, 8),
-        new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }),
+        new MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0,
+        }),
       );
       mesh.visible = false;
       this.effectPool.push(mesh);
@@ -253,19 +373,29 @@ export class WorldRenderer {
       this.assets.loadModel("island-rock"),
       this.assets.loadModel("island-palm"),
     ]);
-    if (rock.status === "rejected" && import.meta.env.DEV) console.warn(rock.reason);
-    if (palm.status === "rejected" && import.meta.env.DEV) console.warn(palm.reason);
+    if (rock.status === "rejected" && import.meta.env.DEV)
+      console.warn(rock.reason);
+    if (palm.status === "rejected" && import.meta.env.DEV)
+      console.warn(palm.reason);
     for (const island of this.state.islands) {
       if (palm.status === "fulfilled") {
         const tree = palm.value.clone(true);
-        tree.position.set(island.centerX - island.radius * 0.18, island.height + 0.18, island.centerZ);
+        tree.position.set(
+          island.centerX - island.radius * 0.18,
+          island.height + 0.18,
+          island.centerZ,
+        );
         tree.rotation.y = island.vegetationSeed % 6;
         tree.scale.multiplyScalar(0.7 + (island.vegetationSeed % 4) * 0.06);
         this.decorations.add(tree);
       }
       if (rock.status === "fulfilled") {
         const boulder = rock.value.clone(true);
-        boulder.position.set(island.centerX + island.radius * 0.28, island.height + 0.16, island.centerZ - island.radius * 0.2);
+        boulder.position.set(
+          island.centerX + island.radius * 0.28,
+          island.height + 0.16,
+          island.centerZ - island.radius * 0.2,
+        );
         boulder.scale.multiplyScalar(0.25);
         this.decorations.add(boulder);
       }
@@ -273,7 +403,10 @@ export class WorldRenderer {
   }
 
   resize = () => {
-    this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+    this.renderer.setSize(
+      this.container.clientWidth,
+      this.container.clientHeight,
+    );
     this.camera.resize();
   };
 
@@ -293,16 +426,35 @@ export class WorldRenderer {
 
   updateAim(
     point: { x: number; y: number; z: number },
-    cursorState: "VALID" | "OUT_OF_RANGE" | "OUTSIDE_WEAPON_ARC" | "RELOADING" | "OBSTRUCTED",
+    cursorState:
+      | "VALID"
+      | "OUT_OF_RANGE"
+      | "OUTSIDE_WEAPON_ARC"
+      | "RELOADING"
+      | "OBSTRUCTED",
     boat: PlayerState,
     charge: number,
   ) {
     this.aimCursor.position.set(point.x, point.y + 0.12, point.z);
-    const colors = { VALID: 0x72f1b8, OUT_OF_RANGE: 0x788896, OUTSIDE_WEAPON_ARC: 0xffb347, RELOADING: 0x8296ff, OBSTRUCTED: 0xff5964 };
-    (this.aimCursor.material as MeshBasicMaterial).color.setHex(colors[cursorState]);
-    const definition = this.publicConfig?.ammunition.definitions[boat.ammoId] ?? PROJECTILES[boat.ammoId as AmmoId];
-    const weapon = this.publicConfig?.weapons.definitions[boat.weaponDefinitionId] ?? BASIC_CANNON;
-    const speed = weapon.minimumMuzzleSpeed + (weapon.maximumMuzzleSpeed - weapon.minimumMuzzleSpeed) * charge;
+    const colors = {
+      VALID: 0x72f1b8,
+      OUT_OF_RANGE: 0x788896,
+      OUTSIDE_WEAPON_ARC: 0xffb347,
+      RELOADING: 0x8296ff,
+      OBSTRUCTED: 0xff5964,
+    };
+    (this.aimCursor.material as MeshBasicMaterial).color.setHex(
+      colors[cursorState],
+    );
+    const definition =
+      this.publicConfig?.ammunition.definitions[boat.ammoId] ??
+      PROJECTILES[boat.ammoId as AmmoId];
+    const weapon =
+      this.publicConfig?.weapons.definitions[boat.weaponDefinitionId] ??
+      BASIC_CANNON;
+    const speed =
+      weapon.minimumMuzzleSpeed +
+      (weapon.maximumMuzzleSpeed - weapon.minimumMuzzleSpeed) * charge;
     const pitch = boat.cannonPitch;
     const pose = {
       x: boat.x,
@@ -337,8 +489,21 @@ export class WorldRenderer {
       y += vy * dt;
       z += vz * dt;
       vy -= 9.81 * definition.gravityScale * dt;
-      const water = sampleOceanSurface(x, z, this.state.simulationTime, this.oceanConfig).height;
-      if (y <= water || this.state.islands.some((island) => Math.hypot(x - island.centerX, z - island.centerZ) < island.radius && y < island.height)) break;
+      const water = sampleOceanSurface(
+        x,
+        z,
+        this.state.simulationTime,
+        this.oceanConfig,
+      ).height;
+      if (
+        y <= water ||
+        this.state.islands.some(
+          (island) =>
+            Math.hypot(x - island.centerX, z - island.centerZ) <
+              island.radius && y < island.height,
+        )
+      )
+        break;
     }
     this.trajectory.geometry.dispose();
     this.trajectory.geometry = new BufferGeometry().setFromPoints(points);
@@ -353,7 +518,10 @@ export class WorldRenderer {
     this.shorelineFoam.forEach((foam, index) => {
       foam.visible = this.crestFoamEnabled;
       foam.rotation.z = time * (0.012 + index * 0.002);
-      (foam.material as MeshBasicMaterial).opacity = 0.14 + Math.sin(time * 1.3 + index) * 0.035 + this.state.turbulence * 0.06;
+      (foam.material as MeshBasicMaterial).opacity =
+        0.14 +
+        Math.sin(time * 1.3 + index) * 0.035 +
+        this.state.turbulence * 0.06;
     });
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const effect = this.effects[i]!;
@@ -388,7 +556,10 @@ export class WorldRenderer {
     if (this.qualityLowSeconds >= window && this.qualityIndex > 0) {
       this.setQuality(this.qualityIndex - 1);
       this.qualityLowSeconds = 0;
-    } else if (this.qualityHighSeconds >= window && this.qualityIndex < this.qualityIds.length - 1) {
+    } else if (
+      this.qualityHighSeconds >= window &&
+      this.qualityIndex < this.qualityIds.length - 1
+    ) {
       this.setQuality(this.qualityIndex + 1);
       this.qualityHighSeconds = 0;
     }
@@ -396,19 +567,32 @@ export class WorldRenderer {
 
   private setQuality(index: number) {
     const id = this.qualityIds[index];
-    const preset = id ? this.publicConfig?.rendering.qualityPresets[id] : undefined;
+    const preset = id
+      ? this.publicConfig?.rendering.qualityPresets[id]
+      : undefined;
     if (!preset) return;
     this.qualityIndex = index;
     this.effectsEnabled = preset.effects;
     this.crestFoamEnabled = preset.crestFoam;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, preset.pixelRatio));
-    this.renderer.shadowMap.enabled = preset.shadows;
-    this.qualityCooldownSeconds = this.publicConfig?.rendering.qualityCooldownSeconds ?? 5;
+    this.renderer.setPixelRatio(
+      Math.min(devicePixelRatio, preset.pixelRatio, this.maximumPixelRatio),
+    );
+    this.renderer.shadowMap.enabled = preset.shadows && this.shadowsAllowed;
+    this.qualityCooldownSeconds =
+      this.publicConfig?.rendering.qualityCooldownSeconds ?? 5;
   }
 
   diagnostics() {
     const progress = this.assets.progress();
-    return { ...progress, triangles: this.renderer.info.render.triangles, calls: this.renderer.info.render.calls, textures: this.renderer.info.memory.textures, geometries: this.renderer.info.memory.geometries, effects: `${this.effects.length}/${this.effectPool.length}`, shadows: this.renderer.shadowMap.enabled };
+    return {
+      ...progress,
+      triangles: this.renderer.info.render.triangles,
+      calls: this.renderer.info.render.calls,
+      textures: this.renderer.info.memory.textures,
+      geometries: this.renderer.info.memory.geometries,
+      effects: `${this.effects.length}/${this.effectPool.length}`,
+      shadows: this.renderer.shadowMap.enabled,
+    };
   }
 
   dispose() {

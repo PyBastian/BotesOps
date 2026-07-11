@@ -31,10 +31,18 @@ export function validateNavalSettings(v: unknown): NavalRoomSettings {
       : fallback;
   return {
     mapSize: number(o.mapSize, DEFAULT_MAP_SIZE, MIN_MAP_SIZE, MAX_MAP_SIZE),
-    mapPreset: typeof o.mapPreset === "string" ? o.mapPreset.slice(0, 32) : undefined,
-    seaState: typeof o.seaState === "string" ? o.seaState.slice(0, 32) : undefined,
-    windPreset: typeof o.windPreset === "string" ? o.windPreset.slice(0, 32) : undefined,
-    windDirectionMode: o.windDirectionMode === "slow_shifting" ? "slow_shifting" : o.windDirectionMode === "fixed" ? "fixed" : undefined,
+    mapPreset:
+      typeof o.mapPreset === "string" ? o.mapPreset.slice(0, 32) : undefined,
+    seaState:
+      typeof o.seaState === "string" ? o.seaState.slice(0, 32) : undefined,
+    windPreset:
+      typeof o.windPreset === "string" ? o.windPreset.slice(0, 32) : undefined,
+    windDirectionMode:
+      o.windDirectionMode === "slow_shifting"
+        ? "slow_shifting"
+        : o.windDirectionMode === "fixed"
+          ? "fixed"
+          : undefined,
     turbulence: number(o.turbulence, 0.45, 0, 1),
     islandCoverage: number(
       o.islandCoverage,
@@ -45,18 +53,30 @@ export function validateNavalSettings(v: unknown): NavalRoomSettings {
     maxPlayers: Math.round(number(o.maxPlayers, 8, 2, 8)),
     mapSeed: typeof o.mapSeed === "string" ? o.mapSeed.slice(0, 32) : undefined,
     playgroundRules: {
-      playerDamageEnabled: o.playgroundRules && plain(o.playgroundRules) && o.playgroundRules.playerDamageEnabled === true
-        ? true
-        : DEFAULT_PLAYGROUND_RULES.playerDamageEnabled,
-      boatCollisionEnabled: o.playgroundRules && plain(o.playgroundRules) && o.playgroundRules.boatCollisionEnabled === false
-        ? false
-        : DEFAULT_PLAYGROUND_RULES.boatCollisionEnabled,
-      environmentalTargetsEnabled: o.playgroundRules && plain(o.playgroundRules) && o.playgroundRules.environmentalTargetsEnabled === false
-        ? false
-        : DEFAULT_PLAYGROUND_RULES.environmentalTargetsEnabled,
-      automaticRespawnEnabled: o.playgroundRules && plain(o.playgroundRules) && o.playgroundRules.automaticRespawnEnabled === false
-        ? false
-        : DEFAULT_PLAYGROUND_RULES.automaticRespawnEnabled,
+      playerDamageEnabled:
+        o.playgroundRules &&
+        plain(o.playgroundRules) &&
+        o.playgroundRules.playerDamageEnabled === true
+          ? true
+          : DEFAULT_PLAYGROUND_RULES.playerDamageEnabled,
+      boatCollisionEnabled:
+        o.playgroundRules &&
+        plain(o.playgroundRules) &&
+        o.playgroundRules.boatCollisionEnabled === false
+          ? false
+          : DEFAULT_PLAYGROUND_RULES.boatCollisionEnabled,
+      environmentalTargetsEnabled:
+        o.playgroundRules &&
+        plain(o.playgroundRules) &&
+        o.playgroundRules.environmentalTargetsEnabled === false
+          ? false
+          : DEFAULT_PLAYGROUND_RULES.environmentalTargetsEnabled,
+      automaticRespawnEnabled:
+        o.playgroundRules &&
+        plain(o.playgroundRules) &&
+        o.playgroundRules.automaticRespawnEnabled === false
+          ? false
+          : DEFAULT_PLAYGROUND_RULES.automaticRespawnEnabled,
     },
   };
 }
@@ -118,7 +138,19 @@ export function validateAmmo(v: unknown): "STANDARD" | "EXPLOSIVE" | null {
     ? v.ammoId
     : null;
 }
-export function validateSailState(v: unknown, lastSequence: number): SetSailStateMessage | null {
-  if (!plain(v) || !Number.isSafeInteger(v.inputSequence) || (v.inputSequence as number) <= lastSequence || !["FURLED", "HALF", "FULL"].includes(String(v.sailState))) return null;
-  return { sailState: v.sailState as SailState, inputSequence: v.inputSequence as number };
+export function validateSailState(
+  v: unknown,
+  lastSequence: number,
+): SetSailStateMessage | null {
+  if (
+    !plain(v) ||
+    !Number.isSafeInteger(v.inputSequence) ||
+    (v.inputSequence as number) <= lastSequence ||
+    !["FURLED", "HALF", "FULL"].includes(String(v.sailState))
+  )
+    return null;
+  return {
+    sailState: v.sailState as SailState,
+    inputSequence: v.inputSequence as number,
+  };
 }

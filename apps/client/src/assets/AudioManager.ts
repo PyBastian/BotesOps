@@ -25,19 +25,29 @@ export class AudioManager {
     sound.currentTime = 0;
     sound.volume = Math.min(
       1,
-      definition.volume * this.masterVolume * (kind === "ui" ? this.uiVolume : this.effectsVolume) * spatialGain,
+      definition.volume *
+        this.masterVolume *
+        (kind === "ui" ? this.uiVolume : this.effectsVolume) *
+        spatialGain,
     );
     void sound.play().catch(() => undefined);
   }
 
-  setMasterVolume(value: number) { this.masterVolume = Math.max(0, Math.min(1, value)); }
-  setEffectsVolume(value: number) { this.effectsVolume = Math.max(0, Math.min(1, value)); }
-  setUiVolume(value: number) { this.uiVolume = Math.max(0, Math.min(1, value)); }
+  setMasterVolume(value: number) {
+    this.masterVolume = Math.max(0, Math.min(1, value));
+  }
+  setEffectsVolume(value: number) {
+    this.effectsVolume = Math.max(0, Math.min(1, value));
+  }
+  setUiVolume(value: number) {
+    this.uiVolume = Math.max(0, Math.min(1, value));
+  }
   dispose() {
-    for (const pool of this.pools.values()) for (const sound of pool) {
-      sound.pause();
-      sound.src = "";
-    }
+    for (const pool of this.pools.values())
+      for (const sound of pool) {
+        sound.pause();
+        sound.src = "";
+      }
     this.pools.clear();
   }
 }

@@ -30,8 +30,8 @@ export class BoatInputManager {
     primaryJustReleased: false,
     secondaryPressed: false,
     secondaryJustPressed: false,
-      secondaryJustReleased: false,
-      recover: false,
+    secondaryJustReleased: false,
+    recover: false,
   };
   private cancellation = false;
   constructor(

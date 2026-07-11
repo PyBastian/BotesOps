@@ -49,37 +49,71 @@ export class CustomizationView {
     publicConfig?: PublicGameConfig,
   ) {
     this.hullColors = publicConfig?.customization.hullColors ?? HULL_COLORS;
-    this.secondaryColors = publicConfig?.customization.secondaryColors ?? SECONDARY_COLORS;
+    this.secondaryColors =
+      publicConfig?.customization.secondaryColors ?? SECONDARY_COLORS;
     this.trimColors = publicConfig?.customization.trimColors ?? TRIM_COLORS;
-    this.hullPatterns = publicConfig?.customization.hullPatterns ?? HULL_PATTERNS;
+    this.hullPatterns =
+      publicConfig?.customization.hullPatterns ?? HULL_PATTERNS;
     this.emblems = publicConfig?.customization.emblems ?? EMBLEMS;
-    this.weaponFinishes = publicConfig?.customization.weaponFinishes ?? WEAPON_FINISHES;
+    this.weaponFinishes =
+      publicConfig?.customization.weaponFinishes ?? WEAPON_FINISHES;
     this.sailColors = publicConfig?.customization.sailColors ?? SAIL_COLORS;
-    this.sailPatterns = publicConfig?.customization.sailPatterns ?? SAIL_PATTERNS;
+    this.sailPatterns =
+      publicConfig?.customization.sailPatterns ?? SAIL_PATTERNS;
     this.sailEmblems = publicConfig?.customization.sailEmblems ?? SAIL_EMBLEMS;
     this.ropeColors = publicConfig?.customization.ropeColors ?? ROPE_COLORS;
     this.selection = sanitizePlayerLoadout(profile.loadout).loadout;
     this.element.className = "workshop-shell";
     const header = document.createElement("header");
     header.className = "workshop-header";
-    header.innerHTML = '<div><span class="eyebrow">Tidefire · outfitting dock</span><h1>Boat Workshop</h1><p>Make your mark before you take the helm.</p></div>';
+    header.innerHTML =
+      '<div><span class="eyebrow">Tidefire · outfitting dock</span><h1>Boat Workshop</h1><p>Make your mark before you take the helm.</p></div>';
     const backButton = button("Back to lobby", back);
     backButton.className = "quiet-action";
     header.append(backButton);
     this.previewHost.className = "workshop-preview";
-    this.preview = new CustomizationPreviewRenderer(this.previewHost, this.selection);
+    this.preview = new CustomizationPreviewRenderer(
+      this.previewHost,
+      this.selection,
+    );
     const previewTools = document.createElement("div");
     previewTools.className = "preview-tools";
-    const resetCamera = button("Reset camera", () => this.preview.resetCamera());
+    const resetCamera = button("Reset camera", () =>
+      this.preview.resetCamera(),
+    );
     const fire = button("Test fire", () => this.preview.firePreview());
     previewTools.append(resetCamera, fire);
     this.previewHost.append(previewTools);
 
     this.controls.className = "workshop-controls";
     this.controls.append(sectionLabel("Loadout"));
-    this.addSelect("boatDefinitionId", "Boat", definitionOptions(publicConfig?.boats.definitions, "BALANCED_SKIF", "Balanced Skiff"));
-    this.addSelect("weaponDefinitionId", "Weapon", definitionOptions(publicConfig?.weapons.definitions, "BASIC_CANNON", "Deck Cannon"));
-    this.addSelect("ammunitionDefinitionId", "Ammunition", definitionOptions(publicConfig?.ammunition.definitions, "STANDARD", "Standard"));
+    this.addSelect(
+      "boatDefinitionId",
+      "Boat",
+      definitionOptions(
+        publicConfig?.boats.definitions,
+        "BALANCED_SKIF",
+        "Balanced Skiff",
+      ),
+    );
+    this.addSelect(
+      "weaponDefinitionId",
+      "Weapon",
+      definitionOptions(
+        publicConfig?.weapons.definitions,
+        "BASIC_CANNON",
+        "Deck Cannon",
+      ),
+    );
+    this.addSelect(
+      "ammunitionDefinitionId",
+      "Ammunition",
+      definitionOptions(
+        publicConfig?.ammunition.definitions,
+        "STANDARD",
+        "Standard",
+      ),
+    );
     this.controls.append(sectionLabel("Appearance"));
     this.addSelect("hullColorId", "Hull paint", this.hullColors);
     this.addSelect("secondaryColorId", "Secondary paint", this.secondaryColors);
@@ -98,9 +132,13 @@ export class CustomizationView {
     this.updateStats();
     const actions = document.createElement("div");
     actions.className = "workshop-actions";
-    const reset = button("Reset appearance", () => this.setSelection(structuredClone(DEFAULT_PLAYER_LOADOUT)));
+    const reset = button("Reset appearance", () =>
+      this.setSelection(structuredClone(DEFAULT_PLAYER_LOADOUT)),
+    );
     const randomize = button("Randomize", () => this.randomize());
-    const continueButton = button("Continue to room", () => continueWith(structuredClone(this.selection)));
+    const continueButton = button("Continue to room", () =>
+      continueWith(structuredClone(this.selection)),
+    );
     reset.className = "quiet-action";
     randomize.className = "quiet-action";
     continueButton.className = "primary-action continue-action";
@@ -117,7 +155,11 @@ export class CustomizationView {
     this.element.remove();
   }
 
-  private addSelect(key: string, label: string, options: Array<{ id: string; displayName: string }>) {
+  private addSelect(
+    key: string,
+    label: string,
+    options: Array<{ id: string; displayName: string }>,
+  ) {
     const wrapper = document.createElement("label");
     wrapper.className = "workshop-field";
     const caption = document.createElement("span");
@@ -140,15 +182,54 @@ export class CustomizationView {
   }
 
   private valueFor(key: string) {
-    if (key === "hullColorId" || key === "secondaryColorId" || key === "trimColorId" || key === "hullPatternId" || key === "emblemId" || key === "weaponFinishId") return this.selection.cosmeticProfile[key];
-    if (key === "sailColorId" || key === "sailPatternId" || key === "sailEmblemId" || key === "ropeColorId") return this.selection.sailCosmeticProfile[key];
-    return this.selection[key as "boatDefinitionId" | "weaponDefinitionId" | "ammunitionDefinitionId"];
+    if (
+      key === "hullColorId" ||
+      key === "secondaryColorId" ||
+      key === "trimColorId" ||
+      key === "hullPatternId" ||
+      key === "emblemId" ||
+      key === "weaponFinishId"
+    )
+      return this.selection.cosmeticProfile[key];
+    if (
+      key === "sailColorId" ||
+      key === "sailPatternId" ||
+      key === "sailEmblemId" ||
+      key === "ropeColorId"
+    )
+      return this.selection.sailCosmeticProfile[key];
+    return this.selection[
+      key as
+        | "boatDefinitionId"
+        | "weaponDefinitionId"
+        | "ammunitionDefinitionId"
+    ];
   }
 
   private setValue(key: string, value: string) {
-    if (key === "hullColorId" || key === "secondaryColorId" || key === "trimColorId" || key === "hullPatternId" || key === "emblemId" || key === "weaponFinishId") this.selection.cosmeticProfile[key] = value;
-    else if (key === "sailColorId" || key === "sailPatternId" || key === "sailEmblemId" || key === "ropeColorId") this.selection.sailCosmeticProfile[key] = value;
-    else this.selection[key as "boatDefinitionId" | "weaponDefinitionId" | "ammunitionDefinitionId"] = value;
+    if (
+      key === "hullColorId" ||
+      key === "secondaryColorId" ||
+      key === "trimColorId" ||
+      key === "hullPatternId" ||
+      key === "emblemId" ||
+      key === "weaponFinishId"
+    )
+      this.selection.cosmeticProfile[key] = value;
+    else if (
+      key === "sailColorId" ||
+      key === "sailPatternId" ||
+      key === "sailEmblemId" ||
+      key === "ropeColorId"
+    )
+      this.selection.sailCosmeticProfile[key] = value;
+    else
+      this.selection[
+        key as
+          | "boatDefinitionId"
+          | "weaponDefinitionId"
+          | "ammunitionDefinitionId"
+      ] = value;
     this.preview.setSelection(this.selection);
     this.updateStats();
   }
@@ -161,7 +242,8 @@ export class CustomizationView {
   }
 
   private randomize() {
-    const pick = <T extends { id: string }>(items: T[]) => items[Math.floor(Math.random() * items.length)]!.id;
+    const pick = <T extends { id: string }>(items: T[]) =>
+      items[Math.floor(Math.random() * items.length)]!.id;
     this.setSelection({
       ...this.selection,
       cosmeticProfile: {
@@ -187,7 +269,13 @@ export class CustomizationView {
     const boat = BOATS.BALANCED_SKIF;
     const weapon = BASIC_CANNON;
     this.stats.innerHTML = "";
-    for (const [label, value] of [["Speed", boat.maxForwardSpeed / 15], ["Acceleration", boat.acceleration / 8], ["Handling", boat.turnRate / 1.65], ["Health", boat.maxHealth / 100], ["Wave stability", boat.turbulenceResistance]] as const) {
+    for (const [label, value] of [
+      ["Speed", boat.maxForwardSpeed / 15],
+      ["Acceleration", boat.acceleration / 8],
+      ["Handling", boat.turnRate / 1.65],
+      ["Health", boat.maxHealth / 100],
+      ["Wave stability", boat.turbulenceResistance],
+    ] as const) {
       const row = document.createElement("div");
       row.className = "stat-row";
       row.innerHTML = `<span>${label}</span><progress max="1" value="${Math.min(1, value)}"></progress>`;
@@ -215,11 +303,22 @@ function button(label: string, action: () => void) {
   return element;
 }
 
-function definitionOptions(definitions: Record<string, { displayName?: string; display_name?: string }> | undefined, fallbackId: string, fallbackName: string) {
+function definitionOptions(
+  definitions:
+    | Record<string, { displayName?: string; display_name?: string }>
+    | undefined,
+  fallbackId: string,
+  fallbackName: string,
+) {
   if (!definitions) return [{ id: fallbackId, displayName: fallbackName }];
   const options = Object.entries(definitions).map(([id, definition]) => ({
     id,
-    displayName: typeof definition.display_name === "string" ? definition.display_name : id,
+    displayName:
+      typeof definition.display_name === "string"
+        ? definition.display_name
+        : id,
   }));
-  return options.length ? options : [{ id: fallbackId, displayName: fallbackName }];
+  return options.length
+    ? options
+    : [{ id: fallbackId, displayName: fallbackName }];
 }

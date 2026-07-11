@@ -18,18 +18,27 @@ export default defineServer({
   express: (app) => {
     app.use((request, response, next) => {
       const origin = request.get("origin");
-      const sameOrigin = origin === `${request.protocol}://${request.get("host")}`;
-      if (origin && !sameOrigin && !serverConfig.allowedOrigins.includes(origin)) {
+      const sameOrigin =
+        origin === `${request.protocol}://${request.get("host")}`;
+      if (
+        origin &&
+        !sameOrigin &&
+        !serverConfig.allowedOrigins.includes(origin)
+      ) {
         response.removeHeader("Access-Control-Allow-Origin");
         response.removeHeader("Access-Control-Allow-Credentials");
         response.removeHeader("Access-Control-Allow-Headers");
         response.removeHeader("Access-Control-Allow-Methods");
         return response.status(403).json({ error: "Origin not allowed" });
       }
-      if (origin && !sameOrigin) response.set("Access-Control-Allow-Origin", origin);
+      if (origin && !sameOrigin)
+        response.set("Access-Control-Allow-Origin", origin);
       if (request.method === "OPTIONS") {
         response.set("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-        response.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        response.set(
+          "Access-Control-Allow-Headers",
+          "Content-Type, Authorization",
+        );
         return response.sendStatus(204);
       }
       return next();
@@ -39,12 +48,17 @@ export default defineServer({
     app.get("/api/config/public", (_request, response) => {
       const payload = createPublicConfigResponse(gameConfig);
       response.set("ETag", `"${payload.checksum}"`);
-      response.set("Cache-Control", gameConfig.environment.production ? "public, max-age=60" : "no-store");
+      response.set(
+        "Cache-Control",
+        gameConfig.environment.production ? "public, max-age=60" : "no-store",
+      );
       return response.json(payload);
     });
     app.get("/api/rooms/:roomCode/summary", (request, response) => {
       const roomCode = String(request.params.roomCode).trim().toUpperCase();
-      const room = matchMaker.getLocalRoomById(roomCode) as WorldRoom | undefined;
+      const room = matchMaker.getLocalRoomById(roomCode) as
+        | WorldRoom
+        | undefined;
       if (!room) return response.status(404).json({ error: "Room not found" });
       return response.json(room.publicSummary());
     });

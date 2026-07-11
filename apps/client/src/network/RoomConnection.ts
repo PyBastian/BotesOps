@@ -14,19 +14,27 @@ export class RoomConnection {
     settings?: NavalRoomSettings,
     loadout?: PlayerLoadoutSelection,
   ): Promise<Room<WorldState>> {
-    return this.network.client.create<WorldState>("world", {
-      displayName,
-      protocolVersion: PROTOCOL_VERSION,
-      settings,
-      loadout,
-    }).then((room) => this.registerServerMessages(room));
+    return this.network.client
+      .create<WorldState>("world", {
+        displayName,
+        protocolVersion: PROTOCOL_VERSION,
+        settings,
+        loadout,
+      })
+      .then((room) => this.registerServerMessages(room));
   }
-  join(roomCode: string, displayName: string, loadout?: PlayerLoadoutSelection): Promise<Room<WorldState>> {
-    return this.network.client.joinById<WorldState>(roomCode, {
-      displayName,
-      protocolVersion: PROTOCOL_VERSION,
-      loadout,
-    }).then((room) => this.registerServerMessages(room));
+  join(
+    roomCode: string,
+    displayName: string,
+    loadout?: PlayerLoadoutSelection,
+  ): Promise<Room<WorldState>> {
+    return this.network.client
+      .joinById<WorldState>(roomCode, {
+        displayName,
+        protocolVersion: PROTOCOL_VERSION,
+        loadout,
+      })
+      .then((room) => this.registerServerMessages(room));
   }
   reconnect(token: string): Promise<Room<WorldState>> {
     return this.network.client.reconnect<WorldState>(token);

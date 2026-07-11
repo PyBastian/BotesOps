@@ -12,7 +12,17 @@ export interface DebugValues {
   authoritative: { x: number; z: number };
   predicted: { x: number; z: number };
   correction: number;
-  assets?: { loaded: number; failed: number; pending: number; triangles: number; calls: number; textures: number; geometries: number; effects: string; shadows: boolean };
+  assets?: {
+    loaded: number;
+    failed: number;
+    pending: number;
+    triangles: number;
+    calls: number;
+    textures: number;
+    geometries: number;
+    effects: string;
+    shadows: boolean;
+  };
 }
 export class DebugPanel {
   readonly element = document.createElement("pre");

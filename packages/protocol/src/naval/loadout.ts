@@ -22,8 +22,15 @@ export interface PlayerLoadoutSelection {
   sailCosmeticProfile: SailCosmeticProfile;
 }
 
-export interface PresetColor { id: string; displayName: string; value: number; }
-export interface PresetOption { id: string; displayName: string; }
+export interface PresetColor {
+  id: string;
+  displayName: string;
+  value: number;
+}
+export interface PresetOption {
+  id: string;
+  displayName: string;
+}
 export interface WeaponFinishDefinition extends PresetColor {
   roughness: number;
   metalness: number;
@@ -72,13 +79,62 @@ export const EMBLEMS: PresetOption[] = [
   { id: "SHIELD", displayName: "Shield" },
 ];
 export const WEAPON_FINISHES: WeaponFinishDefinition[] = [
-  { id: "DARK_IRON", displayName: "Dark Iron", value: 0x182732, roughness: 0.42, metalness: 0.82, envMapIntensity: 0.8 },
-  { id: "WEATHERED_STEEL", displayName: "Weathered Steel", value: 0x65737b, roughness: 0.62, metalness: 0.74, envMapIntensity: 0.75 },
-  { id: "BRASS", displayName: "Brass", value: 0xb98242, roughness: 0.4, metalness: 0.85, envMapIntensity: 0.9 },
-  { id: "PAINTED_NAVY", displayName: "Painted Navy", value: 0x1d5277, roughness: 0.52, metalness: 0.42, envMapIntensity: 0.65 },
-  { id: "PAINTED_RED", displayName: "Painted Red", value: 0xa94243, roughness: 0.52, metalness: 0.42, envMapIntensity: 0.65 },
-  { id: "INDUSTRIAL_YELLOW", displayName: "Industrial Yellow", value: 0xd29b32, roughness: 0.5, metalness: 0.5, envMapIntensity: 0.7 },
-  { id: "BLACK_METAL", displayName: "Black Metal", value: 0x0e151b, roughness: 0.3, metalness: 0.92, envMapIntensity: 0.9 },
+  {
+    id: "DARK_IRON",
+    displayName: "Dark Iron",
+    value: 0x182732,
+    roughness: 0.42,
+    metalness: 0.82,
+    envMapIntensity: 0.8,
+  },
+  {
+    id: "WEATHERED_STEEL",
+    displayName: "Weathered Steel",
+    value: 0x65737b,
+    roughness: 0.62,
+    metalness: 0.74,
+    envMapIntensity: 0.75,
+  },
+  {
+    id: "BRASS",
+    displayName: "Brass",
+    value: 0xb98242,
+    roughness: 0.4,
+    metalness: 0.85,
+    envMapIntensity: 0.9,
+  },
+  {
+    id: "PAINTED_NAVY",
+    displayName: "Painted Navy",
+    value: 0x1d5277,
+    roughness: 0.52,
+    metalness: 0.42,
+    envMapIntensity: 0.65,
+  },
+  {
+    id: "PAINTED_RED",
+    displayName: "Painted Red",
+    value: 0xa94243,
+    roughness: 0.52,
+    metalness: 0.42,
+    envMapIntensity: 0.65,
+  },
+  {
+    id: "INDUSTRIAL_YELLOW",
+    displayName: "Industrial Yellow",
+    value: 0xd29b32,
+    roughness: 0.5,
+    metalness: 0.5,
+    envMapIntensity: 0.7,
+  },
+  {
+    id: "BLACK_METAL",
+    displayName: "Black Metal",
+    value: 0x0e151b,
+    roughness: 0.3,
+    metalness: 0.92,
+    envMapIntensity: 0.9,
+  },
 ];
 export const SAIL_COLORS: PresetColor[] = [
   { id: "BONE", displayName: "Bone Ivory", value: 0xd9d1bd },
@@ -146,53 +202,172 @@ export interface LoadoutCatalog {
   sailPatternIds?: ReadonlySet<string>;
   sailEmblemIds?: ReadonlySet<string>;
   ropeColorIds?: ReadonlySet<string>;
-  defaults?: Partial<PlayerLoadoutSelection> & { cosmeticProfile?: Partial<BoatCosmeticProfile>; sailCosmeticProfile?: Partial<SailCosmeticProfile> };
+  defaults?: Partial<PlayerLoadoutSelection> & {
+    cosmeticProfile?: Partial<BoatCosmeticProfile>;
+    sailCosmeticProfile?: Partial<SailCosmeticProfile>;
+  };
 }
 
-const ids = (values: Array<{ id: string }>) => new Set(values.map((value) => value.id));
+const ids = (values: Array<{ id: string }>) =>
+  new Set(values.map((value) => value.id));
 const hullIds = ids(HULL_COLORS);
 const secondaryIds = ids(SECONDARY_COLORS);
 const trimIds = ids(TRIM_COLORS);
 const patternIds = ids(HULL_PATTERNS);
 const emblemIds = ids(EMBLEMS);
 const finishIds = ids(WEAPON_FINISHES);
-const sailColorIds = new Set(["BONE", "ASH", "STORM_BLUE", "MUTED_CRIMSON", "DARK_GREEN", "WEATHERED_BLACK"]);
-const sailPatternIds = new Set(["PLAIN", "VERTICAL_STRIPE", "SPLIT_CLOTH", "FADED_CHEVRON", "WEATHERED_BORDER", "DARK_GEOMETRIC_MARK"]);
-const sailEmblemIds = new Set(["NONE", "ANCHOR", "EYE", "KRAKEN", "BROKEN_COMPASS", "WAVE", "MOON", "HARPOON"]);
+const sailColorIds = new Set([
+  "BONE",
+  "ASH",
+  "STORM_BLUE",
+  "MUTED_CRIMSON",
+  "DARK_GREEN",
+  "WEATHERED_BLACK",
+]);
+const sailPatternIds = new Set([
+  "PLAIN",
+  "VERTICAL_STRIPE",
+  "SPLIT_CLOTH",
+  "FADED_CHEVRON",
+  "WEATHERED_BORDER",
+  "DARK_GEOMETRIC_MARK",
+]);
+const sailEmblemIds = new Set([
+  "NONE",
+  "ANCHOR",
+  "EYE",
+  "KRAKEN",
+  "BROKEN_COMPASS",
+  "WAVE",
+  "MOON",
+  "HARPOON",
+]);
 const ropeColorIds = new Set(["NATURAL", "TARRED", "CRIMSON"]);
 
-export function sanitizePlayerLoadout(value: unknown, catalog: LoadoutCatalog = {}): { loadout: PlayerLoadoutSelection; changed: boolean } {
-  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
-  const cosmetic = input.cosmeticProfile && typeof input.cosmeticProfile === "object" ? input.cosmeticProfile as Record<string, unknown> : {};
-  const sailCosmetic = input.sailCosmeticProfile && typeof input.sailCosmeticProfile === "object" ? input.sailCosmeticProfile as Record<string, unknown> : {};
-  const defaults = { ...DEFAULT_PLAYER_LOADOUT, ...catalog.defaults, cosmeticProfile: { ...DEFAULT_PLAYER_LOADOUT.cosmeticProfile, ...catalog.defaults?.cosmeticProfile }, sailCosmeticProfile: { ...DEFAULT_PLAYER_LOADOUT.sailCosmeticProfile, ...catalog.defaults?.sailCosmeticProfile } };
-  const valid = (candidate: unknown, allowed: ReadonlySet<string> | undefined, fallback: string) => typeof candidate === "string" && (!allowed || allowed.has(candidate)) ? candidate : fallback;
-  const loadout: PlayerLoadoutSelection = {
-    boatDefinitionId: valid(input.boatDefinitionId, catalog.boatIds ?? new Set(["BALANCED_SKIF"]), defaults.boatDefinitionId),
-    weaponDefinitionId: valid(input.weaponDefinitionId, catalog.weaponIds ?? new Set(["BASIC_CANNON"]), defaults.weaponDefinitionId),
-    ammunitionDefinitionId: valid(input.ammunitionDefinitionId, catalog.ammunitionIds ?? new Set(["STANDARD", "EXPLOSIVE"]), defaults.ammunitionDefinitionId),
+export function sanitizePlayerLoadout(
+  value: unknown,
+  catalog: LoadoutCatalog = {},
+): { loadout: PlayerLoadoutSelection; changed: boolean } {
+  const input =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+  const cosmetic =
+    input.cosmeticProfile && typeof input.cosmeticProfile === "object"
+      ? (input.cosmeticProfile as Record<string, unknown>)
+      : {};
+  const sailCosmetic =
+    input.sailCosmeticProfile && typeof input.sailCosmeticProfile === "object"
+      ? (input.sailCosmeticProfile as Record<string, unknown>)
+      : {};
+  const defaults = {
+    ...DEFAULT_PLAYER_LOADOUT,
+    ...catalog.defaults,
     cosmeticProfile: {
-      hullColorId: valid(cosmetic.hullColorId, catalog.hullColorIds ?? hullIds, defaults.cosmeticProfile.hullColorId),
-      secondaryColorId: valid(cosmetic.secondaryColorId, catalog.secondaryColorIds ?? secondaryIds, defaults.cosmeticProfile.secondaryColorId),
-      trimColorId: valid(cosmetic.trimColorId, catalog.trimColorIds ?? trimIds, defaults.cosmeticProfile.trimColorId),
-      hullPatternId: valid(cosmetic.hullPatternId, catalog.hullPatternIds ?? patternIds, defaults.cosmeticProfile.hullPatternId),
-      emblemId: valid(cosmetic.emblemId, catalog.emblemIds ?? emblemIds, defaults.cosmeticProfile.emblemId),
-      weaponFinishId: valid(cosmetic.weaponFinishId, catalog.weaponFinishIds ?? finishIds, defaults.cosmeticProfile.weaponFinishId),
+      ...DEFAULT_PLAYER_LOADOUT.cosmeticProfile,
+      ...catalog.defaults?.cosmeticProfile,
     },
     sailCosmeticProfile: {
-      sailColorId: valid(sailCosmetic.sailColorId, catalog.sailColorIds ?? sailColorIds, defaults.sailCosmeticProfile.sailColorId),
-      sailPatternId: valid(sailCosmetic.sailPatternId, catalog.sailPatternIds ?? sailPatternIds, defaults.sailCosmeticProfile.sailPatternId),
-      sailEmblemId: valid(sailCosmetic.sailEmblemId, catalog.sailEmblemIds ?? sailEmblemIds, defaults.sailCosmeticProfile.sailEmblemId),
-      ropeColorId: valid(sailCosmetic.ropeColorId, catalog.ropeColorIds ?? ropeColorIds, defaults.sailCosmeticProfile.ropeColorId),
+      ...DEFAULT_PLAYER_LOADOUT.sailCosmeticProfile,
+      ...catalog.defaults?.sailCosmeticProfile,
     },
   };
-  return { loadout, changed: JSON.stringify(loadout) !== JSON.stringify(value) };
+  const valid = (
+    candidate: unknown,
+    allowed: ReadonlySet<string> | undefined,
+    fallback: string,
+  ) =>
+    typeof candidate === "string" && (!allowed || allowed.has(candidate))
+      ? candidate
+      : fallback;
+  const loadout: PlayerLoadoutSelection = {
+    boatDefinitionId: valid(
+      input.boatDefinitionId,
+      catalog.boatIds ?? new Set(["BALANCED_SKIF"]),
+      defaults.boatDefinitionId,
+    ),
+    weaponDefinitionId: valid(
+      input.weaponDefinitionId,
+      catalog.weaponIds ?? new Set(["BASIC_CANNON"]),
+      defaults.weaponDefinitionId,
+    ),
+    ammunitionDefinitionId: valid(
+      input.ammunitionDefinitionId,
+      catalog.ammunitionIds ?? new Set(["STANDARD", "EXPLOSIVE"]),
+      defaults.ammunitionDefinitionId,
+    ),
+    cosmeticProfile: {
+      hullColorId: valid(
+        cosmetic.hullColorId,
+        catalog.hullColorIds ?? hullIds,
+        defaults.cosmeticProfile.hullColorId,
+      ),
+      secondaryColorId: valid(
+        cosmetic.secondaryColorId,
+        catalog.secondaryColorIds ?? secondaryIds,
+        defaults.cosmeticProfile.secondaryColorId,
+      ),
+      trimColorId: valid(
+        cosmetic.trimColorId,
+        catalog.trimColorIds ?? trimIds,
+        defaults.cosmeticProfile.trimColorId,
+      ),
+      hullPatternId: valid(
+        cosmetic.hullPatternId,
+        catalog.hullPatternIds ?? patternIds,
+        defaults.cosmeticProfile.hullPatternId,
+      ),
+      emblemId: valid(
+        cosmetic.emblemId,
+        catalog.emblemIds ?? emblemIds,
+        defaults.cosmeticProfile.emblemId,
+      ),
+      weaponFinishId: valid(
+        cosmetic.weaponFinishId,
+        catalog.weaponFinishIds ?? finishIds,
+        defaults.cosmeticProfile.weaponFinishId,
+      ),
+    },
+    sailCosmeticProfile: {
+      sailColorId: valid(
+        sailCosmetic.sailColorId,
+        catalog.sailColorIds ?? sailColorIds,
+        defaults.sailCosmeticProfile.sailColorId,
+      ),
+      sailPatternId: valid(
+        sailCosmetic.sailPatternId,
+        catalog.sailPatternIds ?? sailPatternIds,
+        defaults.sailCosmeticProfile.sailPatternId,
+      ),
+      sailEmblemId: valid(
+        sailCosmetic.sailEmblemId,
+        catalog.sailEmblemIds ?? sailEmblemIds,
+        defaults.sailCosmeticProfile.sailEmblemId,
+      ),
+      ropeColorId: valid(
+        sailCosmetic.ropeColorId,
+        catalog.ropeColorIds ?? ropeColorIds,
+        defaults.sailCosmeticProfile.ropeColorId,
+      ),
+    },
+  };
+  return {
+    loadout,
+    changed: JSON.stringify(loadout) !== JSON.stringify(value),
+  };
 }
 
-export function isValidPlayerLoadout(value: unknown, catalog?: LoadoutCatalog): value is PlayerLoadoutSelection {
+export function isValidPlayerLoadout(
+  value: unknown,
+  catalog?: LoadoutCatalog,
+): value is PlayerLoadoutSelection {
   return !sanitizePlayerLoadout(value, catalog).changed;
 }
 
-export function presetValue(values: PresetColor[], id: string, fallback: number) {
+export function presetValue(
+  values: PresetColor[],
+  id: string,
+  fallback: number,
+) {
   return values.find((value) => value.id === id)?.value ?? fallback;
 }

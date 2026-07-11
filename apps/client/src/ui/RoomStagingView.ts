@@ -1,6 +1,11 @@
 import type { Room } from "@colyseus/sdk";
 import { Callbacks } from "@colyseus/sdk";
-import { NAVAL_SERVER_MESSAGE, type LoadoutSanitizedMessage, type PlayerLoadoutSelection, type WorldState } from "@game/protocol";
+import {
+  NAVAL_SERVER_MESSAGE,
+  type LoadoutSanitizedMessage,
+  type PlayerLoadoutSelection,
+  type WorldState,
+} from "@game/protocol";
 import { CustomizationPreviewRenderer } from "../rendering/CustomizationPreviewRenderer";
 
 export class RoomStagingView {
@@ -46,16 +51,33 @@ export class RoomStagingView {
     ready.className = "primary-action continue-action";
     this.notice.className = "form-error staging-notice";
     const current = room.state.players.get(room.sessionId);
-    if (current && (current.hullColorId !== loadout.cosmeticProfile.hullColorId || current.weaponFinishId !== loadout.cosmeticProfile.weaponFinishId)) this.notice.textContent = "The server adjusted one or more unavailable selections.";
+    if (
+      current &&
+      (current.hullColorId !== loadout.cosmeticProfile.hullColorId ||
+        current.weaponFinishId !== loadout.cosmeticProfile.weaponFinishId)
+    )
+      this.notice.textContent =
+        "The server adjusted one or more unavailable selections.";
     panel.append(summary, this.players, this.notice, ready);
     this.element.append(header, previewHost, panel);
     this.renderPlayers(room);
     const callbacks = Callbacks.get(room);
-    this.disposers.push(callbacks.onAdd("players", () => this.renderPlayers(room)));
-    this.disposers.push(callbacks.onRemove("players", () => this.renderPlayers(room)));
-    this.disposers.push(room.onMessage(NAVAL_SERVER_MESSAGE.LOADOUT_SANITIZED, (message: LoadoutSanitizedMessage) => {
-      if (message.changed) this.notice.textContent = "The server adjusted one or more unavailable selections.";
-    }));
+    this.disposers.push(
+      callbacks.onAdd("players", () => this.renderPlayers(room)),
+    );
+    this.disposers.push(
+      callbacks.onRemove("players", () => this.renderPlayers(room)),
+    );
+    this.disposers.push(
+      room.onMessage(
+        NAVAL_SERVER_MESSAGE.LOADOUT_SANITIZED,
+        (message: LoadoutSanitizedMessage) => {
+          if (message.changed)
+            this.notice.textContent =
+              "The server adjusted one or more unavailable selections.";
+        },
+      ),
+    );
   }
 
   dispose() {
@@ -79,7 +101,8 @@ export class RoomStagingView {
       const displayName = document.createElement("strong");
       displayName.textContent = player.displayName;
       const status = document.createElement("small");
-      status.textContent = player.id === room.sessionId ? "You · ready" : "Connected";
+      status.textContent =
+        player.id === room.sessionId ? "You · ready" : "Connected";
       row.append(swatch, displayName, status);
       this.players.append(row);
     }

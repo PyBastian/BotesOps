@@ -1,9 +1,22 @@
-import { Color, DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3 } from "three";
+import {
+  Color,
+  DoubleSide,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector2,
+  Vector3,
+} from "three";
 import type { OceanConfig } from "@game/protocol";
 export class OceanRenderer {
   readonly mesh: Mesh;
   private material: ShaderMaterial;
-  constructor(size: number, config: OceanConfig, segments = 128) {
+  constructor(
+    size: number,
+    config: OceanConfig,
+    segments = 128,
+    colors?: { deepColor: string; shallowColor: string; horizonColor: string },
+  ) {
     const waves = config.components.slice(0, 6);
     const padded = Array.from(
       { length: 6 },
@@ -22,9 +35,9 @@ export class OceanRenderer {
       uniforms: {
         uTime: { value: 0 },
         uTurbulence: { value: config.turbulence },
-        uDeep: { value: new Color(0x063c55) },
-        uShallow: { value: new Color(0x16a6b6) },
-        uHorizon: { value: new Color(0x72bdc8) },
+        uDeep: { value: new Color(colors?.deepColor ?? 0x063c55) },
+        uShallow: { value: new Color(colors?.shallowColor ?? 0x16a6b6) },
+        uHorizon: { value: new Color(colors?.horizonColor ?? 0x72bdc8) },
         uSun: { value: new Vector3(-0.45, 0.82, 0.32).normalize() },
         uSunColor: { value: new Color(0xffe6b0) },
         uSpecularPower: { value: 42 },

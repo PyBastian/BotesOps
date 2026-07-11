@@ -50,17 +50,25 @@ function createRoomOcean(room: WorldRoom) {
 }
 
 function boatDefinition(_room: WorldRoom, boat: PlayerState) {
-  const value = gameConfig.boats.definitions[boat.boatDefinitionId] ?? gameConfig.boats.definitions[gameConfig.boats.default_definition_id]!;
+  const value =
+    gameConfig.boats.definitions[boat.boatDefinitionId] ??
+    gameConfig.boats.definitions[gameConfig.boats.default_definition_id]!;
   return toRuntimeBoatDefinition(value);
 }
 
 function weaponDefinition(_room: WorldRoom, boat: PlayerState) {
-  const value = gameConfig.weapons.definitions[boat.weaponDefinitionId] ?? gameConfig.weapons.definitions[gameConfig.weapons.default_weapon_id]!;
+  const value =
+    gameConfig.weapons.definitions[boat.weaponDefinitionId] ??
+    gameConfig.weapons.definitions[gameConfig.weapons.default_weapon_id]!;
   return toRuntimeWeaponDefinition(value);
 }
 
 function ammunitionDefinition(id: string) {
-  const value = gameConfig.ammunition.definitions[id] ?? gameConfig.ammunition.definitions[gameConfig.ammunition.default_ammunition_id]!;
+  const value =
+    gameConfig.ammunition.definitions[id] ??
+    gameConfig.ammunition.definitions[
+      gameConfig.ammunition.default_ammunition_id
+    ]!;
   return toRuntimeAmmunitionDefinition(value);
 }
 
@@ -73,11 +81,17 @@ export function simulateNaval(
   const dt = Math.min(0.1, deltaMs / 1000);
   state.simulationTime += dt;
   state.serverTick++;
-  Object.assign(state.wind, calculateWindState(room.windDefinition, state.simulationTime));
+  Object.assign(
+    state.wind,
+    calculateWindState(room.windDefinition, state.simulationTime),
+  );
   const ocean = createRoomOcean(room);
   for (const [id, boat] of state.players) {
     if (!boat.alive) {
-      if (state.automaticRespawnEnabled && state.simulationTime >= boat.respawnAt)
+      if (
+        state.automaticRespawnEnabled &&
+        state.simulationTime >= boat.respawnAt
+      )
         respawn(room, state, runtime, boat);
       continue;
     }
@@ -89,18 +103,23 @@ export function simulateNaval(
       steering: (boat.steering || 0) as -1 | 0 | 1,
     };
     const definition = boatDefinition(room, boat);
-    const sailingInput = gameConfig.feature_flags.sailing && room.sailingDefinition && definition.sailing.supportsSail ? {
-      rowing: room.rowingDefinition,
-      sailing: room.sailingDefinition,
-      wind: state.wind,
-      boat: definition.sailing,
-      runtime: {
-        currentState: normalizeSailState(boat.sailState),
-        targetState: normalizeSailState(boat.targetSailState),
-        deployment: boat.sailDeployment,
-        transitionStartedAtTick: boat.sailTransitionStartedAtTick,
-      },
-    } : undefined;
+    const sailingInput =
+      gameConfig.feature_flags.sailing &&
+      room.sailingDefinition &&
+      definition.sailing.supportsSail
+        ? {
+            rowing: room.rowingDefinition,
+            sailing: room.sailingDefinition,
+            wind: state.wind,
+            boat: definition.sailing,
+            runtime: {
+              currentState: normalizeSailState(boat.sailState),
+              targetState: normalizeSailState(boat.targetSailState),
+              deployment: boat.sailDeployment,
+              transitionStartedAtTick: boat.sailTransitionStartedAtTick,
+            },
+          }
+        : undefined;
     const next = simulateBoat(
       {
         ...boat,
@@ -141,37 +160,63 @@ export function simulateNaval(
     }
     const previous = { x: p.x, y: p.y, z: p.z };
     Object.assign(p, projectileStep(p, dt, def.gravityScale, def.drag));
-    const previousWater = sampleOceanSurface(previous.x, previous.z, state.simulationTime - dt, ocean).height;
-    const oceanY = sampleOceanSurface(p.x, p.z, state.simulationTime, ocean).height;
+    const previousWater = sampleOceanSurface(
+      previous.x,
+      previous.z,
+      state.simulationTime - dt,
+      ocean,
+    ).height;
+    const oceanY = sampleOceanSurface(
+      p.x,
+      p.z,
+      state.simulationTime,
+      ocean,
+    ).height;
     const previousClear = previous.y - previousWater;
     const nextClear = p.y - oceanY;
     if (previousClear > 0 && nextClear <= 0) {
       const ratio = previousClear / Math.max(0.001, previousClear - nextClear);
-      impact(room, state, p, def,
+      impact(
+        room,
+        state,
+        p,
+        def,
         previous.x + (p.x - previous.x) * ratio,
         previous.y + (p.y - previous.y) * ratio,
         previous.z + (p.z - previous.z) * ratio,
-        "water");
+        "water",
+      );
       continue;
     }
-    if (Math.abs(p.x) > state.mapSize * gameConfig.projectiles.boundary_multiplier || Math.abs(p.z) > state.mapSize * gameConfig.projectiles.boundary_multiplier) {
+    if (
+      Math.abs(p.x) >
+        state.mapSize * gameConfig.projectiles.boundary_multiplier ||
+      Math.abs(p.z) > state.mapSize * gameConfig.projectiles.boundary_multiplier
+    ) {
       impact(room, state, p, def, p.x, oceanY, p.z, "water");
       continue;
     }
-    const island = state.islands.find(
-      (i) => segmentHitsIsland(previous, p, i),
-    );
+    const island = state.islands.find((i) => segmentHitsIsland(previous, p, i));
     if (island) {
       impact(room, state, p, def, p.x, p.y, p.z, "land");
       continue;
     }
     const target = [...state.targets.values()].find(
-      (t) => t.health > 0 && Math.hypot(p.x - t.x, p.z - t.z) < 1.3 && Math.abs(p.y - t.y) < 1.8,
+      (t) =>
+        t.health > 0 &&
+        Math.hypot(p.x - t.x, p.z - t.z) < 1.3 &&
+        Math.abs(p.y - t.y) < 1.8,
     );
     if (target) {
       target.health = 0;
-      target.respawnAt = state.simulationTime + gameConfig.targets.respawn_seconds;
-      room.broadcast(NAVAL_SERVER_MESSAGE.TARGET_HIT, { targetId: target.id, x: target.x, y: target.y, z: target.z });
+      target.respawnAt =
+        state.simulationTime + gameConfig.targets.respawn_seconds;
+      room.broadcast(NAVAL_SERVER_MESSAGE.TARGET_HIT, {
+        targetId: target.id,
+        x: target.x,
+        y: target.y,
+        z: target.z,
+      });
       impact(room, state, p, def, target.x, target.y, target.z, "target");
       continue;
     }
@@ -182,8 +227,16 @@ export function simulateNaval(
         (boatId === p.ownerSessionId && state.serverTick - p.spawnedAtTick < 8)
       )
         continue;
-      if (circleHitsBoat(p.x, p.z, { ...boat, ...boatDefinition(room, boat) }, def.radius)) {
-        if (state.playerDamageEnabled) damage(room, state, boat, p.ownerSessionId, def.baseDamage, "direct");
+      if (
+        circleHitsBoat(
+          p.x,
+          p.z,
+          { ...boat, ...boatDefinition(room, boat) },
+          def.radius,
+        )
+      ) {
+        if (state.playerDamageEnabled)
+          damage(room, state, boat, p.ownerSessionId, def.baseDamage, "direct");
         impact(room, state, p, def, p.x, p.y, p.z, "boat");
         break;
       }
@@ -200,7 +253,7 @@ function applyWeaponAim(
   dt: number,
 ) {
   if (!aim) return;
-    const target = calculateWeaponAimTarget(
+  const target = calculateWeaponAimTarget(
       { ...boat, yaw: boat.rotationY },
       aim,
       weaponDefinition(room, boat),
@@ -214,7 +267,12 @@ function applyWeaponAim(
   boat.cannonYaw = next.yaw;
   boat.cannonPitch = next.pitch;
 }
-function resolveIsland(room: WorldRoom, boat: PlayerState, state: WorldState, runtime: NavalRuntime) {
+function resolveIsland(
+  room: WorldRoom,
+  boat: PlayerState,
+  state: WorldState,
+  runtime: NavalRuntime,
+) {
   let shallow = false;
   let grounded = false;
   for (const island of state.islands) {
@@ -222,7 +280,10 @@ function resolveIsland(room: WorldRoom, boat: PlayerState, state: WorldState, ru
     if (distance < gameConfig.islands.shallow_water_distance) shallow = true;
     if (distance < gameConfig.islands.collision_distance) {
       grounded = true;
-      const length = Math.max(0.01, Math.hypot(boat.x - island.centerX, boat.z - island.centerZ));
+      const length = Math.max(
+        0.01,
+        Math.hypot(boat.x - island.centerX, boat.z - island.centerZ),
+      );
       const normalX = (boat.x - island.centerX) / length;
       const normalZ = (boat.z - island.centerZ) / length;
       const penetration = gameConfig.islands.collision_distance - distance;
@@ -236,65 +297,112 @@ function resolveIsland(room: WorldRoom, boat: PlayerState, state: WorldState, ru
       }
       boat.velocityX *= 0.88;
       boat.velocityZ *= 0.88;
-      boat.linearSpeed = boat.velocityX * Math.sin(boat.rotationY) + boat.velocityZ * Math.cos(boat.rotationY);
+      boat.linearSpeed =
+        boat.velocityX * Math.sin(boat.rotationY) +
+        boat.velocityZ * Math.cos(boat.rotationY);
       const last = runtime.collisionCooldown.get(boat.id) ?? -Infinity;
       if (state.simulationTime - last > 0.35) {
         runtime.collisionCooldown.set(boat.id, state.simulationTime);
-        room.broadcast(NAVAL_SERVER_MESSAGE.LAND_IMPACT, { boatId: boat.id, x: boat.x, y: boat.y, z: boat.z, size: Math.min(2, Math.abs(into) * 0.2) });
+        room.broadcast(NAVAL_SERVER_MESSAGE.LAND_IMPACT, {
+          boatId: boat.id,
+          x: boat.x,
+          y: boat.y,
+          z: boat.z,
+          size: Math.min(2, Math.abs(into) * 0.2),
+        });
       }
     }
   }
   boat.inShallowWater = shallow;
   boat.grounded = grounded;
 }
-function resolveBoatCollisions(room: WorldRoom, state: WorldState, runtime: NavalRuntime) {
+function resolveBoatCollisions(
+  room: WorldRoom,
+  state: WorldState,
+  runtime: NavalRuntime,
+) {
   const boats = [...state.players.values()].filter((boat) => boat.alive);
-  for (let a = 0; a < boats.length; a++) for (let b = a + 1; b < boats.length; b++) {
-    const first = boats[a]!, second = boats[b]!;
-    const dx = second.x - first.x, dz = second.z - first.z;
-    const distance = Math.max(0.001, Math.hypot(dx, dz));
-    const minimum = gameConfig.collisions.boat_distance;
-    if (distance >= minimum) continue;
-    const nx = dx / distance, nz = dz / distance;
-    const penetration = minimum - distance;
-    first.x -= nx * penetration * 0.5;
-    first.z -= nz * penetration * 0.5;
-    second.x += nx * penetration * 0.5;
-    second.z += nz * penetration * 0.5;
-    const relative = (second.velocityX - first.velocityX) * nx + (second.velocityZ - first.velocityZ) * nz;
-    if (relative < 0) {
-      const impulse = Math.min(gameConfig.collisions.maximum_impulse, -(gameConfig.collisions.restitution * relative) / 2);
-      const firstMass = boatDefinition(room, first).massClass;
-      const secondMass = boatDefinition(room, second).massClass;
-      first.velocityX -= nx * impulse / firstMass;
-      first.velocityZ -= nz * impulse / firstMass;
-      second.velocityX += nx * impulse / secondMass;
-      second.velocityZ += nz * impulse / secondMass;
+  for (let a = 0; a < boats.length; a++)
+    for (let b = a + 1; b < boats.length; b++) {
+      const first = boats[a]!,
+        second = boats[b]!;
+      const dx = second.x - first.x,
+        dz = second.z - first.z;
+      const distance = Math.max(0.001, Math.hypot(dx, dz));
+      const minimum = gameConfig.collisions.boat_distance;
+      if (distance >= minimum) continue;
+      const nx = dx / distance,
+        nz = dz / distance;
+      const penetration = minimum - distance;
+      first.x -= nx * penetration * 0.5;
+      first.z -= nz * penetration * 0.5;
+      second.x += nx * penetration * 0.5;
+      second.z += nz * penetration * 0.5;
+      const relative =
+        (second.velocityX - first.velocityX) * nx +
+        (second.velocityZ - first.velocityZ) * nz;
+      if (relative < 0) {
+        const impulse = Math.min(
+          gameConfig.collisions.maximum_impulse,
+          -(gameConfig.collisions.restitution * relative) / 2,
+        );
+        const firstMass = boatDefinition(room, first).massClass;
+        const secondMass = boatDefinition(room, second).massClass;
+        first.velocityX -= (nx * impulse) / firstMass;
+        first.velocityZ -= (nz * impulse) / firstMass;
+        second.velocityX += (nx * impulse) / secondMass;
+        second.velocityZ += (nz * impulse) / secondMass;
+      }
+      first.linearSpeed =
+        first.velocityX * Math.sin(first.rotationY) +
+        first.velocityZ * Math.cos(first.rotationY);
+      second.linearSpeed =
+        second.velocityX * Math.sin(second.rotationY) +
+        second.velocityZ * Math.cos(second.rotationY);
+      const last = Math.max(
+        runtime.collisionCooldown.get(first.id) ?? -Infinity,
+        runtime.collisionCooldown.get(second.id) ?? -Infinity,
+      );
+      if (state.simulationTime - last > 0.35) {
+        runtime.collisionCooldown.set(first.id, state.simulationTime);
+        runtime.collisionCooldown.set(second.id, state.simulationTime);
+        room.broadcast(NAVAL_SERVER_MESSAGE.LAND_IMPACT, {
+          boatId: first.id,
+          otherBoatId: second.id,
+          x: (first.x + second.x) / 2,
+          y: Math.max(first.y, second.y),
+          z: (first.z + second.z) / 2,
+          size: Math.min(2, Math.abs(relative) * 0.2),
+        });
+      }
     }
-    first.linearSpeed = first.velocityX * Math.sin(first.rotationY) + first.velocityZ * Math.cos(first.rotationY);
-    second.linearSpeed = second.velocityX * Math.sin(second.rotationY) + second.velocityZ * Math.cos(second.rotationY);
-    const last = Math.max(runtime.collisionCooldown.get(first.id) ?? -Infinity, runtime.collisionCooldown.get(second.id) ?? -Infinity);
-    if (state.simulationTime - last > 0.35) {
-      runtime.collisionCooldown.set(first.id, state.simulationTime);
-      runtime.collisionCooldown.set(second.id, state.simulationTime);
-      room.broadcast(NAVAL_SERVER_MESSAGE.LAND_IMPACT, { boatId: first.id, otherBoatId: second.id, x: (first.x + second.x) / 2, y: Math.max(first.y, second.y), z: (first.z + second.z) / 2, size: Math.min(2, Math.abs(relative) * 0.2) });
-    }
-  }
 }
-function segmentHitsIsland(previous: { x: number; y: number; z: number }, next: { x: number; y: number; z: number }, island: import("@game/protocol").IslandState) {
+function segmentHitsIsland(
+  previous: { x: number; y: number; z: number },
+  next: { x: number; y: number; z: number },
+  island: import("@game/protocol").IslandState,
+) {
   for (let i = 0; i <= 4; i++) {
     const t = i / 4;
     const x = previous.x + (next.x - previous.x) * t;
     const z = previous.z + (next.z - previous.z) * t;
-    if (pointInIsland(x, z, island) && previous.y + (next.y - previous.y) * t <= sampleIslandHeight(island, x, z) + 0.2) return true;
+    if (
+      pointInIsland(x, z, island) &&
+      previous.y + (next.y - previous.y) * t <=
+        sampleIslandHeight(island, x, z) + 0.2
+    )
+      return true;
   }
   return false;
 }
 function updateTargets(room: WorldRoom, state: WorldState) {
   const ocean = createRoomOcean(room);
   for (const target of state.targets.values()) {
-    if (target.health <= 0 && state.simulationTime >= target.respawnAt) target.health = 1;
-    target.y = sampleOceanSurface(target.x, target.z, state.simulationTime, ocean).height + 0.55;
+    if (target.health <= 0 && state.simulationTime >= target.respawnAt)
+      target.health = 1;
+    target.y =
+      sampleOceanSurface(target.x, target.z, state.simulationTime, ocean)
+        .height + 0.55;
   }
 }
 function impact(
@@ -324,7 +432,8 @@ function impact(
         def.splashRadius,
         def.splashDamage,
       );
-      if (amount > 0) damage(room, state, boat, p.ownerSessionId, amount, "splash");
+      if (amount > 0)
+        damage(room, state, boat, p.ownerSessionId, amount, "splash");
     }
 }
 function damage(
@@ -336,7 +445,18 @@ function damage(
   kind: "direct" | "splash" | "collision" | "environmental",
   radius?: number,
 ) {
-  const result = calculateDamage({ kind, baseDamage: amount, distance: radius === undefined ? undefined : 0, radius, attackerId: attacker, targetId: boat.id, playerDamageEnabled: state.playerDamageEnabled }, gameConfig.damage);
+  const result = calculateDamage(
+    {
+      kind,
+      baseDamage: amount,
+      distance: radius === undefined ? undefined : 0,
+      radius,
+      attackerId: attacker,
+      targetId: boat.id,
+      playerDamageEnabled: state.playerDamageEnabled,
+    },
+    gameConfig.damage,
+  );
   if (result.amount <= 0) return;
   boat.health = Math.max(0, boat.health - result.amount);
   room.broadcast(NAVAL_SERVER_MESSAGE.BOAT_DAMAGED, {
@@ -371,12 +491,22 @@ function respawn(
     state.mapSize,
     [...state.islands],
     state.players.values(),
-    { islandDistance: gameConfig.spawn.minimum_island_distance, boatDistance: gameConfig.spawn.minimum_boat_distance, spawnDistance: room.roomConfig.map.spawn_distance },
+    {
+      islandDistance: gameConfig.spawn.minimum_island_distance,
+      boatDistance: gameConfig.spawn.minimum_boat_distance,
+      spawnDistance: room.roomConfig.map.spawn_distance,
+    },
   );
   Object.assign(boat, {
     x: spawn.x,
     z: spawn.z,
-    y: sampleOceanSurface(spawn.x, spawn.z, state.simulationTime, createRoomOcean(room)).height + 0.45,
+    y:
+      sampleOceanSurface(
+        spawn.x,
+        spawn.z,
+        state.simulationTime,
+        createRoomOcean(room),
+      ).height + 0.45,
     health: boat.maxHealth,
     alive: true,
     invulnerable: true,
@@ -413,7 +543,17 @@ export function recoverBoat(room: WorldRoom, clientId: string) {
     now = state.simulationTime;
   if (!boat || !boat.alive || now < (runtime.recoveryUntil.get(clientId) ?? 0))
     return false;
-  const spawn = safeSpawn(boat.deaths + 1, state.mapSize, [...state.islands], state.players.values(), { islandDistance: gameConfig.spawn.minimum_island_distance, boatDistance: gameConfig.spawn.minimum_boat_distance, spawnDistance: room.roomConfig.map.spawn_distance });
+  const spawn = safeSpawn(
+    boat.deaths + 1,
+    state.mapSize,
+    [...state.islands],
+    state.players.values(),
+    {
+      islandDistance: gameConfig.spawn.minimum_island_distance,
+      boatDistance: gameConfig.spawn.minimum_boat_distance,
+      spawnDistance: room.roomConfig.map.spawn_distance,
+    },
+  );
   const ocean = createRoomOcean(room);
   Object.assign(boat, {
     x: spawn.x,
@@ -438,12 +578,21 @@ export function recoverBoat(room: WorldRoom, clientId: string) {
     crosswindForce: 0,
     sailTransitionStartedAtTick: state.serverTick,
   });
-  runtime.invulnerableUntil.set(clientId, now + gameConfig.respawn.recovery_immunity_seconds);
-  runtime.recoveryUntil.set(clientId, now + gameConfig.respawn.recovery_cooldown_seconds);
+  runtime.invulnerableUntil.set(
+    clientId,
+    now + gameConfig.respawn.recovery_immunity_seconds,
+  );
+  runtime.recoveryUntil.set(
+    clientId,
+    now + gameConfig.respawn.recovery_cooldown_seconds,
+  );
   runtime.sailCooldownUntil.set(clientId, now);
   runtime.inputs.delete(clientId);
   runtime.triggerStarted.delete(clientId);
-  room.broadcast(NAVAL_SERVER_MESSAGE.BOAT_RESPAWNED, { boatId: clientId, recovered: true });
+  room.broadcast(NAVAL_SERVER_MESSAGE.BOAT_RESPAWNED, {
+    boatId: clientId,
+    recovered: true,
+  });
   return true;
 }
 export function fireProjectile(
@@ -479,13 +628,16 @@ export function fireProjectile(
       1,
       Math.max(
         0,
-        (now - started.time) / Math.max(0.001, weapon.maximumChargeSeconds - weapon.minimumChargeSeconds),
+        (now - started.time) /
+          Math.max(
+            0.001,
+            weapon.maximumChargeSeconds - weapon.minimumChargeSeconds,
+          ),
       ),
     ),
     speed =
       weapon.minimumMuzzleSpeed +
-      (weapon.maximumMuzzleSpeed - weapon.minimumMuzzleSpeed) *
-        charge,
+      (weapon.maximumMuzzleSpeed - weapon.minimumMuzzleSpeed) * charge,
     pitch = boat.cannonPitch,
     localDirection = {
       x: Math.sin(boat.cannonYaw) * Math.cos(pitch),
@@ -520,13 +672,16 @@ export function fireProjectile(
     velocityZ: direction.z * speed + boat.velocityZ * 0.35,
     spawnedAtTick: state.serverTick,
     expiresAtTick:
-      state.serverTick + Math.ceil(def.lifetimeSeconds * state.serverTickRateHz),
+      state.serverTick +
+      Math.ceil(def.lifetimeSeconds * state.serverTickRateHz),
   });
   state.projectiles.set(id, projectile);
   r.reloadUntil.set(clientId, now + def.reloadSeconds);
   boat.velocityX -= direction.x * speed * 0.018;
   boat.velocityZ -= direction.z * speed * 0.018;
-  boat.linearSpeed = boat.velocityX * Math.sin(boat.rotationY) + boat.velocityZ * Math.cos(boat.rotationY);
+  boat.linearSpeed =
+    boat.velocityX * Math.sin(boat.rotationY) +
+    boat.velocityZ * Math.cos(boat.rotationY);
   room.broadcast(NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED, {
     clientShotSequence,
     serverProjectileId: id,

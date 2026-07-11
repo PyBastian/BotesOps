@@ -15,9 +15,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "player boat visual"
-    ]
+    "usedFor": ["player boat visual"]
   },
   {
     "id": "models-pirate-Textures-colormap-png",
@@ -35,9 +33,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "deterministic island and cannon decoration"
-    ]
+    "usedFor": ["deterministic island and cannon decoration"]
   },
   {
     "id": "models-boat-boat-speed-a-glb",
@@ -57,9 +53,7 @@
       "glTF Transform inspected the model",
       "Source GLB retained because optimization was not smaller"
     ],
-    "usedFor": [
-      "player boat visual"
-    ]
+    "usedFor": ["player boat visual"]
   },
   {
     "id": "models-pirate-rocks-a-glb",
@@ -79,9 +73,7 @@
       "glTF Transform inspected the model",
       "Meshopt-compressed output was smaller and selected"
     ],
-    "usedFor": [
-      "deterministic island and cannon decoration"
-    ]
+    "usedFor": ["deterministic island and cannon decoration"]
   },
   {
     "id": "models-pirate-palm-detailed-bend-glb",
@@ -101,9 +93,7 @@
       "glTF Transform inspected the model",
       "Meshopt-compressed output was smaller and selected"
     ],
-    "usedFor": [
-      "deterministic island and cannon decoration"
-    ]
+    "usedFor": ["deterministic island and cannon decoration"]
   },
   {
     "id": "models-pirate-cannon-glb",
@@ -123,9 +113,7 @@
       "glTF Transform inspected the model",
       "Meshopt-compressed output was smaller and selected"
     ],
-    "usedFor": [
-      "deterministic island and cannon decoration"
-    ]
+    "usedFor": ["deterministic island and cannon decoration"]
   },
   {
     "id": "audio-rollover1-ogg",
@@ -143,9 +131,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "client feedback audio"
-    ]
+    "usedFor": ["client feedback audio"]
   },
   {
     "id": "audio-mouseclick1-ogg",
@@ -163,9 +149,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "client feedback audio"
-    ]
+    "usedFor": ["client feedback audio"]
   },
   {
     "id": "audio-confirmation-001-ogg",
@@ -183,9 +167,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "client feedback audio"
-    ]
+    "usedFor": ["client feedback audio"]
   },
   {
     "id": "audio-error-001-ogg",
@@ -203,9 +185,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "client feedback audio"
-    ]
+    "usedFor": ["client feedback audio"]
   },
   {
     "id": "audio-impactMetal-medium-001-ogg",
@@ -223,9 +203,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "client feedback audio"
-    ]
+    "usedFor": ["client feedback audio"]
   },
   {
     "id": "audio-impactWood-medium-001-ogg",
@@ -243,9 +221,7 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "client feedback audio"
-    ]
+    "usedFor": ["client feedback audio"]
   },
   {
     "id": "audio-impactWood-heavy-004-ogg",
@@ -263,8 +239,6 @@
       "Selected from the official distribution",
       "Copied into the local processed runtime directory"
     ],
-    "usedFor": [
-      "client feedback audio"
-    ]
+    "usedFor": ["client feedback audio"]
   }
 ]

@@ -30,9 +30,7 @@ function proxyRequest(req, res, targetPort) {
 }
 
 const server = http.createServer((req, res) => {
-  const isColyseusPath = COLYSEUS_HTTP_PATHS.some((p) =>
-    req.url.startsWith(p)
-  );
+  const isColyseusPath = COLYSEUS_HTTP_PATHS.some((p) => req.url.startsWith(p));
   if (isColyseusPath) {
     proxyRequest(req, res, COLYSEUS_PORT);
   } else {
@@ -52,7 +50,7 @@ server.on("upgrade", (req, socket, head) => {
         (req.headers["sec-websocket-protocol"]
           ? `Sec-WebSocket-Protocol: ${req.headers["sec-websocket-protocol"]}\r\n`
           : "") +
-        `\r\n`
+        `\r\n`,
     );
     target.write(head);
     target.pipe(socket);

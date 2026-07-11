@@ -26,6 +26,11 @@ import { DebugPanel } from "../ui/DebugPanel";
 import { NetworkDiagnostics } from "../network/NetworkDiagnostics";
 import { getPointerWorldAim, type AimPoint } from "../input/PointerProjector";
 import {
+  DEFAULT_MINIMAP_SETTINGS,
+  type LocalPlayerProfile,
+} from "../profile/PlayerProfile";
+import { MinimapView } from "../minimap/MinimapView";
+import {
   WeaponTriggerController,
   type TriggerAction,
 } from "../input/naval/WeaponTriggerController";
@@ -36,6 +41,7 @@ export class GameSession {
   private prediction: BoatPrediction;
   private loop: GameLoop;
   private hud: GameHud;
+  private minimap: MinimapView;
   private overlay = new ConnectionOverlay();
   private loading: LoadingOverlay;
   private audio = new AudioManager();
@@ -63,11 +69,19 @@ export class GameSession {
     container: HTMLElement,
     leave: () => void,
     publicConfig?: PublicGameConfig,
+    profile?: LocalPlayerProfile,
+    saveProfile: () => void = () => undefined,
   ) {
     this.room = room;
     this.publicConfig = publicConfig;
     this.prediction = new BoatPrediction(publicConfig);
-    this.renderer = new WorldRenderer(container, room.sessionId, room.state, publicConfig);
+    this.renderer = new WorldRenderer(
+      container,
+      room.sessionId,
+      room.state,
+      publicConfig,
+      profile?.graphicsSettings,
+    );
     this.loading = new LoadingOverlay();
     this.input = new BoatInputManager(
       this.renderer.renderer.domElement,
@@ -78,7 +92,30 @@ export class GameSession {
       this.sendTrigger(action),
     );
     this.hud = new GameHud(name, room.roomId, leave);
-    container.append(this.hud.element, this.overlay.element, this.loading.element, this.debug.element);
+    this.minimap = new MinimapView(
+      room.state,
+      room.sessionId,
+      profile?.minimapSettings ?? { ...DEFAULT_MINIMAP_SETTINGS },
+      saveProfile,
+    );
+    if (profile) {
+      this.audio.setMasterVolume(
+        profile.audioSettings.muted ? 0 : profile.audioSettings.masterVolume,
+      );
+      this.audio.setEffectsVolume(profile.audioSettings.effectsVolume);
+      this.audio.setUiVolume(profile.audioSettings.uiVolume);
+      container.classList.toggle(
+        "high-contrast",
+        profile.accessibilitySettings.highContrast,
+      );
+    }
+    container.append(
+      this.hud.element,
+      this.minimap.element,
+      this.overlay.element,
+      this.loading.element,
+      this.debug.element,
+    );
     const unlockAudio = () => this.audio.unlock();
     container.addEventListener("pointerdown", unlockAudio, { once: true });
     void this.renderer.initialAssetsReady.then(() => this.loading.finish());
@@ -94,8 +131,9 @@ export class GameSession {
     this.input.dispose();
     this.disposers.splice(0).forEach((d) => d());
     this.hud.element.remove();
+    this.minimap.dispose();
     this.overlay.element.remove();
-    this.loading.element.remove();
+    this.loading.dispose();
     this.debug.dispose();
     this.audio.dispose();
     this.renderer.dispose();
@@ -144,9 +182,15 @@ export class GameSession {
       ),
       cb.onAdd("targets", (target, id) => {
         this.renderer.entities.addTarget(id, target);
-        this.disposers.push(cb.onChange(target, () => this.renderer.entities.updateTarget(id, target)));
+        this.disposers.push(
+          cb.onChange(target, () =>
+            this.renderer.entities.updateTarget(id, target),
+          ),
+        );
       }),
-      cb.onRemove("targets", (_target, id) => this.renderer.entities.removeTarget(id)),
+      cb.onRemove("targets", (_target, id) =>
+        this.renderer.entities.removeTarget(id),
+      ),
       this.room.onMessage(
         NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED,
         (e: ShotAcceptedMessage) => {
@@ -162,23 +206,48 @@ export class GameSession {
       this.room.onMessage(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, () => {}),
       this.room.onMessage(
         NAVAL_SERVER_MESSAGE.WATER_IMPACT,
-        (e: { x: number; y: number; z: number }) =>
-          (this.renderer.impact(e.x, e.y, e.z, 0xb9f7ff), this.waterImpacts++, this.hud.setPlaygroundStats(this.targetHits, this.waterImpacts, this.islandImpacts), this.audio.play("water-impact")),
+        (e: { x: number; y: number; z: number }) => (
+          this.renderer.impact(e.x, e.y, e.z, 0xb9f7ff),
+          this.waterImpacts++,
+          this.hud.setPlaygroundStats(
+            this.targetHits,
+            this.waterImpacts,
+            this.islandImpacts,
+          ),
+          this.audio.play("water-impact")
+        ),
       ),
       this.room.onMessage(
         NAVAL_SERVER_MESSAGE.LAND_IMPACT,
-        (e: { x: number; y: number; z: number }) =>
-          (this.renderer.impact(e.x, e.y, e.z, 0x8b6846), this.islandImpacts++, this.hud.setPlaygroundStats(this.targetHits, this.waterImpacts, this.islandImpacts), this.audio.play("heavy-impact")),
+        (e: { x: number; y: number; z: number }) => (
+          this.renderer.impact(e.x, e.y, e.z, 0x8b6846),
+          this.islandImpacts++,
+          this.hud.setPlaygroundStats(
+            this.targetHits,
+            this.waterImpacts,
+            this.islandImpacts,
+          ),
+          this.audio.play("heavy-impact")
+        ),
       ),
-      this.room.onMessage(NAVAL_SERVER_MESSAGE.TARGET_HIT, (e: { x: number; y: number; z: number }) => {
-        this.targetHits++;
-        this.hud.setPlaygroundStats(this.targetHits, this.waterImpacts, this.islandImpacts);
-        this.renderer.impact(e.x, e.y, e.z, 0xffc15a);
-      }),
+      this.room.onMessage(
+        NAVAL_SERVER_MESSAGE.TARGET_HIT,
+        (e: { x: number; y: number; z: number }) => {
+          this.targetHits++;
+          this.hud.setPlaygroundStats(
+            this.targetHits,
+            this.waterImpacts,
+            this.islandImpacts,
+          );
+          this.renderer.impact(e.x, e.y, e.z, 0xffc15a);
+        },
+      ),
       this.room.onMessage(
         NAVAL_SERVER_MESSAGE.EXPLOSION,
-        (e: { x: number; y: number; z: number }) =>
-          (this.renderer.impact(e.x, e.y, e.z, 0xff6b22), this.audio.play("heavy-impact")),
+        (e: { x: number; y: number; z: number }) => (
+          this.renderer.impact(e.x, e.y, e.z, 0xff6b22),
+          this.audio.play("heavy-impact")
+        ),
       ),
       this.room.onMessage(
         SERVER_MESSAGE.LATENCY_REPLY,
@@ -225,8 +294,10 @@ export class GameSession {
       };
       this.input.setAimWorld(this.aimPoint.x, this.aimPoint.y, this.aimPoint.z);
     }
-    const inputRate = this.publicConfig?.networking.inputSendRateHz ?? CLIENT_INPUT_RATE;
-    const aimRate = this.publicConfig?.networking.aimSendRateHz ?? AIM_NETWORK_RATE;
+    const inputRate =
+      this.publicConfig?.networking.inputSendRateHz ?? CLIENT_INPUT_RATE;
+    const aimRate =
+      this.publicConfig?.networking.aimSendRateHz ?? AIM_NETWORK_RATE;
     if (this.sendAccumulator >= 1 / inputRate) {
       const sample = this.sendAccumulator;
       this.sendAccumulator = 0;
@@ -290,6 +361,19 @@ export class GameSession {
         border,
         this.room.state,
       );
+      const weapon =
+        this.publicConfig?.weapons.definitions[local.weaponDefinitionId] ??
+        BASIC_CANNON;
+      this.minimap.update({
+        local: {
+          x: this.prediction.rendered.x,
+          z: this.prediction.rendered.z,
+          yaw: this.prediction.rendered.yaw,
+        },
+        aim: this.aimPoint ?? undefined,
+        weapon,
+        aimValid: aimState === "VALID",
+      });
       if (this.debugAccumulator >= 0.5) {
         this.debugAccumulator = 0;
         const render = this.renderer.diagnostics();
@@ -305,8 +389,14 @@ export class GameSession {
           rtt: this.diagnostics.rtt,
           state: `water ${Math.round(this.room.state.turbulence * 100)}%`,
           authoritative: { x: local.x, z: local.z },
-          predicted: { x: this.prediction.rendered.x, z: this.prediction.rendered.z },
-          correction: Math.hypot(local.x - this.prediction.rendered.x, local.z - this.prediction.rendered.z),
+          predicted: {
+            x: this.prediction.rendered.x,
+            z: this.prediction.rendered.z,
+          },
+          correction: Math.hypot(
+            local.x - this.prediction.rendered.x,
+            local.z - this.prediction.rendered.z,
+          ),
           assets: render,
         });
       }
@@ -316,8 +406,15 @@ export class GameSession {
 
   private createOceanConfig() {
     const physics = this.publicConfig?.ocean.physics;
-    const seaState = this.publicConfig?.ocean.seaStates[this.room.state.seaState];
-    return createOceanConfig(this.room.state.oceanSeed || this.room.state.mapSeed, this.room.state.turbulence, physics, seaState?.amplitudeMultiplier ?? 1, seaState?.speedMultiplier ?? 1);
+    const seaState =
+      this.publicConfig?.ocean.seaStates[this.room.state.seaState];
+    return createOceanConfig(
+      this.room.state.oceanSeed || this.room.state.mapSeed,
+      this.room.state.turbulence,
+      physics,
+      seaState?.amplitudeMultiplier ?? 1,
+      seaState?.speedMultiplier ?? 1,
+    );
   }
   private sendTrigger(action: TriggerAction) {
     const message = {
@@ -337,11 +434,20 @@ export class GameSession {
   private requestSail(direction: -1 | 1) {
     const boat = this.room.state.players.get(this.room.sessionId);
     if (!boat || !boat.alive || !this.publicConfig?.features.sailing) return;
-    const current = (boat.targetSailState || boat.sailState || "FURLED") as "FURLED" | "HALF" | "FULL";
-    const states = direction < 0 ? { FULL: "HALF", HALF: "FURLED" } : { FURLED: "HALF", HALF: "FULL" };
+    const current = (boat.targetSailState || boat.sailState || "FURLED") as
+      | "FURLED"
+      | "HALF"
+      | "FULL";
+    const states =
+      direction < 0
+        ? { FULL: "HALF", HALF: "FURLED" }
+        : { FURLED: "HALF", HALF: "FULL" };
     const target = states[current as keyof typeof states];
     if (!target) return;
-    this.room.send(NAVAL_CLIENT_MESSAGE.SET_SAIL_STATE, { sailState: target, inputSequence: ++this.sailSequence });
+    this.room.send(NAVAL_CLIENT_MESSAGE.SET_SAIL_STATE, {
+      sailState: target,
+      inputSequence: ++this.sailSequence,
+    });
   }
   private cursorState(
     boat: import("@game/protocol").PlayerState,
@@ -353,7 +459,9 @@ export class GameSession {
     | "OBSTRUCTED" {
     if (this.weapon.reloading) return "RELOADING";
     if (!this.aimPoint) return "OUT_OF_RANGE";
-    const weapon = this.publicConfig?.weapons.definitions[boat.weaponDefinitionId] ?? BASIC_CANNON;
+    const weapon =
+      this.publicConfig?.weapons.definitions[boat.weaponDefinitionId] ??
+      BASIC_CANNON;
     const dx = this.aimPoint.x - boat.x,
       dz = this.aimPoint.z - boat.z,
       distance = Math.hypot(dx, dz);

@@ -28,15 +28,16 @@ export class BoatPrediction {
     throttle: 0,
     steering: 0,
     grounded: false,
-      inShallowWater: false,
-      sailState: "FURLED",
-      targetSailState: "FURLED",
-      sailDeployment: 0,
+    inShallowWater: false,
+    sailState: "FURLED",
+    targetSailState: "FURLED",
+    sailDeployment: 0,
   };
   private pending: { input: BoatInputMessage; dt: number }[] = [];
   constructor(private readonly publicConfig?: PublicGameConfig) {}
   reset(p: PlayerState) {
-    this.boatDefinition = this.publicConfig?.boats.definitions[p.boatDefinitionId];
+    this.boatDefinition =
+      this.publicConfig?.boats.definitions[p.boatDefinitionId];
     this.rendered = {
       x: p.x,
       y: p.y,
@@ -123,9 +124,20 @@ export class BoatPrediction {
       ),
       t = distance > 8 ? 1 : 0.3;
     const numericKeys = [
-      "x", "y", "z", "velocityX", "velocityY", "velocityZ", "yaw",
-      "pitch", "roll", "yawVelocity", "pitchVelocity", "rollVelocity",
-      "linearSpeed", "angularSpeed",
+      "x",
+      "y",
+      "z",
+      "velocityX",
+      "velocityY",
+      "velocityZ",
+      "yaw",
+      "pitch",
+      "roll",
+      "yawVelocity",
+      "pitchVelocity",
+      "rollVelocity",
+      "linearSpeed",
+      "angularSpeed",
     ] as const;
     for (const key of numericKeys)
       this.rendered[key] += (predicted[key] - this.rendered[key]) * t;
@@ -143,11 +155,24 @@ export class BoatPrediction {
 
   private createOceanConfig(state: WorldState) {
     const seaState = this.publicConfig?.ocean.seaStates[state.seaState];
-    return createOceanConfig(state.oceanSeed || state.mapSeed, state.turbulence, this.publicConfig?.ocean.physics, seaState?.amplitudeMultiplier ?? 1, seaState?.speedMultiplier ?? 1);
+    return createOceanConfig(
+      state.oceanSeed || state.mapSeed,
+      state.turbulence,
+      this.publicConfig?.ocean.physics,
+      seaState?.amplitudeMultiplier ?? 1,
+      seaState?.speedMultiplier ?? 1,
+    );
   }
 
-  private sailingInput(state: WorldState, snapshot: BoatSnapshot = this.rendered) {
-    if (!this.publicConfig?.features.sailing || !this.boatDefinition?.sailing.supportsSail) return undefined;
+  private sailingInput(
+    state: WorldState,
+    snapshot: BoatSnapshot = this.rendered,
+  ) {
+    if (
+      !this.publicConfig?.features.sailing ||
+      !this.boatDefinition?.sailing.supportsSail
+    )
+      return undefined;
     return {
       rowing: this.publicConfig.rowing,
       sailing: this.publicConfig.sailing,

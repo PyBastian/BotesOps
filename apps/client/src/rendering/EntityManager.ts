@@ -1,5 +1,17 @@
-import { CylinderGeometry, Mesh, MeshStandardMaterial, OctahedronGeometry, type Object3D, type Scene } from "three";
-import type { PlayerState, ProjectileState, TargetState, WindState } from "@game/protocol";
+import {
+  CylinderGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  OctahedronGeometry,
+  type Object3D,
+  type Scene,
+} from "three";
+import type {
+  PlayerState,
+  ProjectileState,
+  TargetState,
+  WindState,
+} from "@game/protocol";
 import { PlayerEntity } from "./PlayerEntity";
 export class EntityManager {
   readonly entities = new Map<string, PlayerEntity>();
@@ -21,13 +33,17 @@ export class EntityManager {
   }
   setBoatTemplate(template: Object3D) {
     this.boatTemplate = template;
-    for (const entity of this.entities.values()) entity.setBoatTemplate(template);
+    for (const entity of this.entities.values())
+      entity.setBoatTemplate(template);
   }
   setCannonTemplate(template: Object3D) {
     this.cannonTemplate = template;
-    for (const entity of this.entities.values()) entity.setCannonTemplate(template);
+    for (const entity of this.entities.values())
+      entity.setCannonTemplate(template);
   }
-  fire(id: string) { this.entities.get(id)?.fire(); }
+  fire(id: string) {
+    this.entities.get(id)?.fire();
+  }
   update(id: string, p: PlayerState) {
     this.entities.get(id)?.setState(p);
   }
@@ -39,16 +55,16 @@ export class EntityManager {
   }
   setPredicted(
     id: string,
-      p: {
+    p: {
       x: number;
       y: number;
       z: number;
       yaw: number;
       pitch: number;
-        roll: number;
-        velocityX?: number;
-        velocityY?: number;
-        velocityZ?: number;
+      roll: number;
+      velocityX?: number;
+      velocityY?: number;
+      velocityZ?: number;
     },
     state: PlayerState,
   ) {

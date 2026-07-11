@@ -23,7 +23,12 @@ export const DEFAULT_PLAYGROUND_RULES: PlaygroundRules = {
   automaticRespawnEnabled: true,
 };
 export interface BoatBuoyancyDefinition {
-  samplePoints: ReadonlyArray<{ x: number; y: number; z: number; strength: number }>;
+  samplePoints: ReadonlyArray<{
+    x: number;
+    y: number;
+    z: number;
+    strength: number;
+  }>;
   buoyancySpring: number;
   buoyancyDamping: number;
   rotationalSpring: number;

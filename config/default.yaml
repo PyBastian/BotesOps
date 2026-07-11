@@ -147,16 +147,64 @@ ocean:
   physics:
     sea_level: 0
     components:
-      - { direction_x: 1, direction_z: 0.2, amplitude: 0.32, wavelength: 18, speed: 0.75, steepness: 0.4, phase: 0 }
-      - { direction_x: -0.3, direction_z: 1, amplitude: 0.22, wavelength: 12, speed: 0.95, steepness: 0.3, phase: 1.7 }
-      - { direction_x: 0.7, direction_z: -0.8, amplitude: 0.16, wavelength: 8, speed: 1.2, steepness: 0.25, phase: 3.1 }
-      - { direction_x: -1, direction_z: -0.5, amplitude: 0.11, wavelength: 6, speed: 1.45, steepness: 0.2, phase: 4.4 }
-      - { direction_x: 0.2, direction_z: 1, amplitude: 0.08, wavelength: 4.5, speed: 1.8, steepness: 0.18, phase: 5.2 }
-      - { direction_x: -0.8, direction_z: 0.4, amplitude: 0.06, wavelength: 3.2, speed: 2.1, steepness: 0.15, phase: 0.8 }
+      - {
+          direction_x: 1,
+          direction_z: 0.2,
+          amplitude: 0.32,
+          wavelength: 18,
+          speed: 0.75,
+          steepness: 0.4,
+          phase: 0,
+        }
+      - {
+          direction_x: -0.3,
+          direction_z: 1,
+          amplitude: 0.22,
+          wavelength: 12,
+          speed: 0.95,
+          steepness: 0.3,
+          phase: 1.7,
+        }
+      - {
+          direction_x: 0.7,
+          direction_z: -0.8,
+          amplitude: 0.16,
+          wavelength: 8,
+          speed: 1.2,
+          steepness: 0.25,
+          phase: 3.1,
+        }
+      - {
+          direction_x: -1,
+          direction_z: -0.5,
+          amplitude: 0.11,
+          wavelength: 6,
+          speed: 1.45,
+          steepness: 0.2,
+          phase: 4.4,
+        }
+      - {
+          direction_x: 0.2,
+          direction_z: 1,
+          amplitude: 0.08,
+          wavelength: 4.5,
+          speed: 1.8,
+          steepness: 0.18,
+          phase: 5.2,
+        }
+      - {
+          direction_x: -0.8,
+          direction_z: 0.4,
+          amplitude: 0.06,
+          wavelength: 3.2,
+          speed: 2.1,
+          steepness: 0.15,
+          phase: 0.8,
+        }
   visual:
-    deep_color: "#063c55"
-    shallow_color: "#16a6b6"
-    horizon_color: "#72bdc8"
+    deep_color: "#031923"
+    shallow_color: "#0e5b64"
+    horizon_color: "#355d66"
     target_geometry_segments: 128
 
 islands:
@@ -312,9 +360,33 @@ sailing:
     half_to_furled_seconds: 0.8
     minimum_change_interval_seconds: 0.25
   states:
-    furled: { deployment: 0.0, wind_force_multiplier: 0.0, lateral_force_multiplier: 0.05, steering_multiplier: 1.0, stability_multiplier: 1.0, drag_multiplier: 1.0 }
-    half: { deployment: 0.55, wind_force_multiplier: 0.60, lateral_force_multiplier: 0.45, steering_multiplier: 0.92, stability_multiplier: 0.90, drag_multiplier: 1.04 }
-    full: { deployment: 1.0, wind_force_multiplier: 1.0, lateral_force_multiplier: 1.0, steering_multiplier: 0.78, stability_multiplier: 0.72, drag_multiplier: 1.10 }
+    furled:
+      {
+        deployment: 0.0,
+        wind_force_multiplier: 0.0,
+        lateral_force_multiplier: 0.05,
+        steering_multiplier: 1.0,
+        stability_multiplier: 1.0,
+        drag_multiplier: 1.0,
+      }
+    half:
+      {
+        deployment: 0.55,
+        wind_force_multiplier: 0.60,
+        lateral_force_multiplier: 0.45,
+        steering_multiplier: 0.92,
+        stability_multiplier: 0.90,
+        drag_multiplier: 1.04,
+      }
+    full:
+      {
+        deployment: 1.0,
+        wind_force_multiplier: 1.0,
+        lateral_force_multiplier: 1.0,
+        steering_multiplier: 0.78,
+        stability_multiplier: 0.72,
+        drag_multiplier: 1.10,
+      }
   efficiency:
     direct_tailwind: 1.0
     rear_quarter: 1.10
@@ -394,9 +466,33 @@ rendering:
   quality_cooldown_seconds: 5
   default_quality: medium
   quality_presets:
-    low: { pixel_ratio: 1, shadows: false, effects: false, caustics: false, water_segments: 64, crest_foam: false }
-    medium: { pixel_ratio: 1.5, shadows: true, effects: true, caustics: false, water_segments: 96, crest_foam: true }
-    high: { pixel_ratio: 2, shadows: true, effects: true, caustics: true, water_segments: 128, crest_foam: true }
+    low:
+      {
+        pixel_ratio: 1,
+        shadows: false,
+        effects: false,
+        caustics: false,
+        water_segments: 64,
+        crest_foam: false,
+      }
+    medium:
+      {
+        pixel_ratio: 1.5,
+        shadows: true,
+        effects: true,
+        caustics: false,
+        water_segments: 96,
+        crest_foam: true,
+      }
+    high:
+      {
+        pixel_ratio: 2,
+        shadows: true,
+        effects: true,
+        caustics: true,
+        water_segments: 128,
+        crest_foam: true,
+      }
 
 audio:
   enabled: true
@@ -506,13 +602,62 @@ customization:
     - { id: LIGHTNING, display_name: Lightning }
     - { id: SHIELD, display_name: Shield }
   weapon_finishes:
-    - { id: DARK_IRON, display_name: Dark Iron, value: 1582898, roughness: 0.42, metalness: 0.82, env_map_intensity: 0.8 }
-    - { id: WEATHERED_STEEL, display_name: Weathered Steel, value: 6646651, roughness: 0.62, metalness: 0.74, env_map_intensity: 0.75 }
-    - { id: BRASS, display_name: Brass, value: 12157762, roughness: 0.4, metalness: 0.85, env_map_intensity: 0.9 }
-    - { id: PAINTED_NAVY, display_name: Painted Navy, value: 1925751, roughness: 0.52, metalness: 0.42, env_map_intensity: 0.65 }
-    - { id: PAINTED_RED, display_name: Painted Red, value: 11157571, roughness: 0.52, metalness: 0.42, env_map_intensity: 0.65 }
-    - { id: INDUSTRIAL_YELLOW, display_name: Industrial Yellow, value: 13739058, roughness: 0.5, metalness: 0.5, env_map_intensity: 0.7 }
-    - { id: BLACK_METAL, display_name: Black Metal, value: 926235, roughness: 0.3, metalness: 0.92, env_map_intensity: 0.9 }
+    - {
+        id: DARK_IRON,
+        display_name: Dark Iron,
+        value: 1582898,
+        roughness: 0.42,
+        metalness: 0.82,
+        env_map_intensity: 0.8,
+      }
+    - {
+        id: WEATHERED_STEEL,
+        display_name: Weathered Steel,
+        value: 6646651,
+        roughness: 0.62,
+        metalness: 0.74,
+        env_map_intensity: 0.75,
+      }
+    - {
+        id: BRASS,
+        display_name: Brass,
+        value: 12157762,
+        roughness: 0.4,
+        metalness: 0.85,
+        env_map_intensity: 0.9,
+      }
+    - {
+        id: PAINTED_NAVY,
+        display_name: Painted Navy,
+        value: 1925751,
+        roughness: 0.52,
+        metalness: 0.42,
+        env_map_intensity: 0.65,
+      }
+    - {
+        id: PAINTED_RED,
+        display_name: Painted Red,
+        value: 11157571,
+        roughness: 0.52,
+        metalness: 0.42,
+        env_map_intensity: 0.65,
+      }
+    - {
+        id: INDUSTRIAL_YELLOW,
+        display_name: Industrial Yellow,
+        value: 13739058,
+        roughness: 0.5,
+        metalness: 0.5,
+        env_map_intensity: 0.7,
+      }
+    - {
+        id: BLACK_METAL,
+        display_name: Black Metal,
+        value: 926235,
+        roughness: 0.3,
+        metalness: 0.92,
+        env_map_intensity: 0.9,
+      }
 
 feature_flags:
   customization: true

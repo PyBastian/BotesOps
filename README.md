@@ -42,6 +42,12 @@ Open `http://localhost:5173`, enter a name, and create a room. Copy the invite l
 
 Commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm format`.
 
+## Presentation systems
+
+The Tidefire client includes a reduced-motion-aware procedural menu scene, server-backed arena presets, a 3D captain's workshop, staged room entry, and a region-based combat HUD. A throttled circular canvas chart renders only state already known to the client: predicted local position, synchronized captains and projectiles, islands, targets, wind, arena boundary, aim direction, and the configured cannon arc. The chart supports heading-up, north-up, player-centered, full-arena, zoom, and expanded modes.
+
+Visual and audio preferences are stored in a versioned, validated local profile. Invalid or older saved settings migrate to safe defaults. Asset URLs and provenance are centralized in a typed catalog with state-specific bundles; required vessel assets retain procedural fallbacks and optional island decoration may fail without blocking arena entry.
+
 ## Environment
 
 The client reads `VITE_GAME_SERVER_URL` and `VITE_ENABLE_DEBUG_PANEL`. The server reads `PORT`, `NODE_ENV`, and comma-separated `ALLOWED_ORIGINS`. For HTTPS deployment, set the public server URL to `https://...`; the SDK selects secure WebSockets behind the reverse proxy.
@@ -54,12 +60,12 @@ Run `pnpm dev`, find the computer's LAN address (`hostname -I` on Linux), and op
 
 Use two tabs to check create/join, simultaneous visibility, navigation, firing, damage, leave/rejoin, and refresh reconnection. Production assets and server output are produced by `pnpm build`. `docker compose up --build` serves the client at port 8080 and the server at 2567.
 
-Controls: W/S throttle and reverse; A/D or arrows steer; the visible mouse cursor aims independently; hold/release primary click charges/fires; hold secondary click for precision zoom; 1 selects standard ammunition; 2 selects explosive ammunition; wheel adjusts camera distance.
+Controls: W/S throttle and reverse; A/D or arrows steer; Q/E change sail state; the visible mouse cursor aims independently; hold/release primary click charges/fires; hold secondary click for precision zoom; 1 selects standard ammunition; 2 selects explosive ammunition; wheel adjusts camera distance. The tactical chart controls change zoom, orientation, centering, and expanded view.
 
 This first deployment deliberately supports one Colyseus process, in-memory ephemeral rooms, and no persistence. Multiple processes or hosts require shared Presence/matchmaking such as Redis. Clients are untrusted: the server validates names, protocol version, payload shape, finite coordinates, sequences, queue bounds, world bounds, message rate, room capacity, and ping cooldown. Every session-owned listener, frame, timer, network callback, mesh, material, and canvas has an explicit teardown path.
 
 ## Current limitations and roadmap
 
-There are no mobile controls, persistent progression, advanced ammunition, audio assets, public matchmaking, or horizontal scaling. The first deployment supports one process and ephemeral rooms. Recommended next milestone: pooled foam/smoke/audio polish and an explicit match timer/score limit.
+There are no mobile controls, persistent progression, public matchmaking, server-owned match timer/results flow, multiplayer pings, or horizontal scaling. The first deployment supports one process and ephemeral rooms. Recommended next milestone: an authoritative countdown, score limit, results screen, and rematch flow.
 
 Roadmap: (1) static obstacles and collision, (2) map loading, (3) interactable objects, (4) character animation, (5) real gameplay loop, (6) match lifecycle, (7) authentication, (8) persistent player data, (9) Redis-backed scaling, and (10) full 3D assets and environment.

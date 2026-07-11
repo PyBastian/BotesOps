@@ -69,7 +69,13 @@ export class GameHud {
     recovery.className = "recovery-hint";
     this.playground.className = "playground-stats";
     this.playground.textContent = "Targets 0 · Water 0 · Islands 0";
-    telemetry.append(this.stats, this.count, this.propulsion, recovery, this.playground);
+    telemetry.append(
+      this.stats,
+      this.count,
+      this.propulsion,
+      recovery,
+      this.playground,
+    );
 
     const weapon = document.createElement("div");
     weapon.className = "hud-weapon";
@@ -85,19 +91,43 @@ export class GameHud {
 
     this.lock.className = "aim-readout";
     this.feedback.className = "sail-feedback";
-    const copy = button("Copy invite", () => void navigator.clipboard.writeText(`${location.origin}/?room=${code}`));
+    const copy = button("Copy invite", () => {
+      void navigator.clipboard
+        .writeText(`${location.origin}/?room=${code}`)
+        .then(() => (this.status.textContent = "✓ Invite copied"))
+        .catch(() => (this.status.textContent = "Copy failed"));
+    });
     const quit = button("Leave", leave);
     quit.className = "danger";
     this.status.textContent = "● Connected";
     this.status.className = "connected";
     this.lock.textContent = "Click sea to aim";
-    this.element.append(brand, instrument, sailing, weapon, telemetry, this.lock, this.feedback, copy, this.status, quit);
+    this.playground.classList.toggle("hidden", !import.meta.env.DEV);
+    const topLeft = region("hud-top-left", brand, copy, this.status, quit);
+    const topCenter = region("hud-top-center", instrument);
+    const bottomLeft = region("hud-bottom-left", sailing, telemetry);
+    const bottomCenter = region("hud-bottom-center", weapon, this.lock);
+    this.element.append(
+      topLeft,
+      topCenter,
+      bottomLeft,
+      bottomCenter,
+      this.feedback,
+    );
   }
 
-  update(p: PlayerState, charge: number, aimState: string, reloading: boolean, turbulence: number, border: boolean, state: WorldState) {
+  update(
+    p: PlayerState,
+    charge: number,
+    aimState: string,
+    reloading: boolean,
+    turbulence: number,
+    border: boolean,
+    state: WorldState,
+  ) {
     const sail = p.sailState || "FURLED";
     const target = p.targetSailState || sail;
-    this.stats.textContent = `♥ ${Math.ceil(p.health)}/${p.maxHealth} · ${p.linearSpeed.toFixed(1)} m/s · ${p.ammoId} · K ${p.kills} / D ${p.deaths} · Sea ${Math.round(turbulence * 100)}%${border ? " · ⚠ BORDER" : ""}`;
+    this.stats.textContent = `${p.linearSpeed.toFixed(1)} m/s · ${p.ammoId} · K ${p.kills} / D ${p.deaths} · Sea ${Math.round(turbulence * 100)}%${border ? " · ⚠ BORDER" : ""}`;
     this.health.value = p.health;
     this.charge.value = charge;
     this.sailState.textContent = sail === target ? sail : `${sail} → ${target}`;
@@ -107,22 +137,40 @@ export class GameHud {
       segment.classList.toggle("target", id === target && id !== sail);
     });
     this.propulsion.textContent = `ROW ${Math.abs(p.rowingForce).toFixed(1)} · SAIL ${Math.abs(p.sailingForce).toFixed(1)} · DRIFT ${Math.abs(p.crosswindForce).toFixed(1)}`;
-    const windAngle = Math.atan2(state.wind.directionX, state.wind.directionZ) - p.rotationY;
+    const windAngle =
+      Math.atan2(state.wind.directionX, state.wind.directionZ) - p.rotationY;
     this.wind.style.transform = `rotate(${windAngle}rad)`;
     const alignment = Math.cos(windAngle);
-    const angleLabel = alignment > 0.65 ? "GOOD WIND" : alignment < -0.65 ? "HEADWIND" : "CROSSWIND";
-    this.windDetails.textContent = `${angleLabel} · ${state.wind.speed.toFixed(1)} m/s · gust ×${state.wind.gustMultiplier.toFixed(2)} · ${Math.round(Math.max(0, p.sailingForce) / 7 * 100)}% drive`;
+    const angleLabel =
+      alignment > 0.65
+        ? "GOOD WIND"
+        : alignment < -0.65
+          ? "HEADWIND"
+          : "CROSSWIND";
+    this.windDetails.textContent = `${angleLabel} · ${state.wind.speed.toFixed(1)} m/s · gust ×${state.wind.gustMultiplier.toFixed(2)} · ${Math.round((Math.max(0, p.sailingForce) / 7) * 100)}% drive`;
     this.lock.textContent = `${aimState}${reloading ? " · RELOADING" : ""} · Cannon ${Math.round((p.cannonPitch * 180) / Math.PI)}° · hold click to charge`;
     if (sail !== this.previousSailState) {
-      this.feedback.textContent = sail === "FURLED" ? "Sail furled" : sail === "HALF" ? "Half sail" : "Full sail";
+      this.feedback.textContent =
+        sail === "FURLED"
+          ? "Sail furled"
+          : sail === "HALF"
+            ? "Half sail"
+            : "Full sail";
       this.feedbackUntil = performance.now() + 1600;
       this.previousSailState = sail;
     }
-    this.feedback.classList.toggle("visible", performance.now() < this.feedbackUntil);
+    this.feedback.classList.toggle(
+      "visible",
+      performance.now() < this.feedbackUntil,
+    );
   }
 
-  setCount(n: number) { this.count.textContent = `${n} captain${n === 1 ? "" : "s"}`; }
-  setPlaygroundStats(targets: number, water: number, islands: number) { this.playground.textContent = `Targets ${targets} · Water ${water} · Islands ${islands}`; }
+  setCount(n: number) {
+    this.count.textContent = `${n} captain${n === 1 ? "" : "s"}`;
+  }
+  setPlaygroundStats(targets: number, water: number, islands: number) {
+    this.playground.textContent = `Targets ${targets} · Water ${water} · Islands ${islands}`;
+  }
 }
 
 function button(label: string, action: () => void) {
@@ -131,4 +179,11 @@ function button(label: string, action: () => void) {
   b.textContent = label;
   b.onclick = action;
   return b;
+}
+
+function region(className: string, ...children: HTMLElement[]) {
+  const element = document.createElement("section");
+  element.className = `hud-region ${className}`;
+  element.append(...children);
+  return element;
 }

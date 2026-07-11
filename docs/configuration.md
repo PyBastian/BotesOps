@@ -25,17 +25,17 @@ The server logs a short validated summary and refuses to start when schema or cr
 
 Only these explicit mappings are accepted:
 
-| Variable | Configuration path | Type |
-| --- | --- | --- |
-| `PORT` | `server.port` | number |
-| `HOST` | `server.host` | string |
-| `LOG_LEVEL` | `logging.level` | enum |
-| `METRICS_ENABLED` | `server.metrics_enabled` | boolean |
-| `PLAYGROUND_ENABLED` | `server.playground_enabled` | boolean |
-| `MONITORING_ENABLED` | `server.monitoring_enabled` | boolean |
-| `STEAM_APP_ID` | `integrations.steam_app_id` | number |
-| `ALLOWED_ORIGINS` | `security.allowed_origins` | comma-separated list |
-| `CLIENT_DIST` | `server.client_dist` | string |
+| Variable             | Configuration path          | Type                 |
+| -------------------- | --------------------------- | -------------------- |
+| `PORT`               | `server.port`               | number               |
+| `HOST`               | `server.host`               | string               |
+| `LOG_LEVEL`          | `logging.level`             | enum                 |
+| `METRICS_ENABLED`    | `server.metrics_enabled`    | boolean              |
+| `PLAYGROUND_ENABLED` | `server.playground_enabled` | boolean              |
+| `MONITORING_ENABLED` | `server.monitoring_enabled` | boolean              |
+| `STEAM_APP_ID`       | `integrations.steam_app_id` | number               |
+| `ALLOWED_ORIGINS`    | `security.allowed_origins`  | comma-separated list |
+| `CLIENT_DIST`        | `server.client_dist`        | string               |
 
 Boolean values must be the literal strings `true` or `false`; `false` is never treated as truthy. Secrets must come from the deployment environment or a secret manager and must not be logged.
 

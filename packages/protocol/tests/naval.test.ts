@@ -58,14 +58,59 @@ describe("arcade sailing", () => {
   const sailing: SailingDefinition = {
     enabled: true,
     defaultState: "FURLED",
-    transition: { furledToHalfSeconds: 1, halfToFullSeconds: 1, fullToHalfSeconds: 1, halfToFurledSeconds: 1, minimumChangeIntervalSeconds: 0.2 },
-    states: {
-      FURLED: { deployment: 0, windForceMultiplier: 0, lateralForceMultiplier: 0, steeringMultiplier: 0.8, stabilityMultiplier: 1, dragMultiplier: 1 },
-      HALF: { deployment: 0.5, windForceMultiplier: 0.8, lateralForceMultiplier: 0.7, steeringMultiplier: 0.9, stabilityMultiplier: 0.8, dragMultiplier: 1.05 },
-      FULL: { deployment: 1, windForceMultiplier: 1, lateralForceMultiplier: 1, steeringMultiplier: 0.75, stabilityMultiplier: 0.6, dragMultiplier: 1.1 },
+    transition: {
+      furledToHalfSeconds: 1,
+      halfToFullSeconds: 1,
+      fullToHalfSeconds: 1,
+      halfToFurledSeconds: 1,
+      minimumChangeIntervalSeconds: 0.2,
     },
-    efficiency: { directTailwind: 1, rearQuarter: 0.8, crosswind: 0.6, frontQuarter: 0.2, directHeadwind: -0.25, smoothing: 0.2 },
-    physics: { forwardForceMultiplier: 1, lateralForceMultiplier: 1, yawTorqueMultiplier: 0.02, rollTorqueMultiplier: 0.01, maximumSailBonusSpeed: 8, absoluteMaximumSpeed: 22, softSpeedLimitStart: 17, headwindDragMultiplier: 1.5, airborneForceMultiplier: 0.2, shallowWaterForceMultiplier: 0.65 },
+    states: {
+      FURLED: {
+        deployment: 0,
+        windForceMultiplier: 0,
+        lateralForceMultiplier: 0,
+        steeringMultiplier: 0.8,
+        stabilityMultiplier: 1,
+        dragMultiplier: 1,
+      },
+      HALF: {
+        deployment: 0.5,
+        windForceMultiplier: 0.8,
+        lateralForceMultiplier: 0.7,
+        steeringMultiplier: 0.9,
+        stabilityMultiplier: 0.8,
+        dragMultiplier: 1.05,
+      },
+      FULL: {
+        deployment: 1,
+        windForceMultiplier: 1,
+        lateralForceMultiplier: 1,
+        steeringMultiplier: 0.75,
+        stabilityMultiplier: 0.6,
+        dragMultiplier: 1.1,
+      },
+    },
+    efficiency: {
+      directTailwind: 1,
+      rearQuarter: 0.8,
+      crosswind: 0.6,
+      frontQuarter: 0.2,
+      directHeadwind: -0.25,
+      smoothing: 0.2,
+    },
+    physics: {
+      forwardForceMultiplier: 1,
+      lateralForceMultiplier: 1,
+      yawTorqueMultiplier: 0.02,
+      rollTorqueMultiplier: 0.01,
+      maximumSailBonusSpeed: 8,
+      absoluteMaximumSpeed: 22,
+      softSpeedLimitStart: 17,
+      headwindDragMultiplier: 1.5,
+      airborneForceMultiplier: 0.2,
+      shallowWaterForceMultiplier: 0.65,
+    },
   };
 
   it("keeps wind and gusts deterministic and bounded", () => {
@@ -78,11 +123,35 @@ describe("arcade sailing", () => {
   });
 
   it("transitions sail deployment and favors a tailwind", () => {
-    const transition = calculateSailDeployment({ currentState: "FURLED", targetState: "HALF", deployment: 0, transitionStartedAtTick: 0 }, 0.5, sailing);
+    const transition = calculateSailDeployment(
+      {
+        currentState: "FURLED",
+        targetState: "HALF",
+        deployment: 0,
+        transitionStartedAtTick: 0,
+      },
+      0.5,
+      sailing,
+    );
     expect(transition.currentState).toBe("FURLED");
     expect(transition.deployment).toBeCloseTo(0.25);
-    expect(calculateSailEfficiency(0, sailing.efficiency)).toBeGreaterThan(calculateSailEfficiency(Math.PI, sailing.efficiency));
-    const force = calculateSailForwardForce({ directionX: 0, directionZ: 1, speed: 8, gustMultiplier: 1, simulationTime: 0 }, 0, 1, "FULL", BOATS.BALANCED_SKIF.sailing, sailing);
+    expect(calculateSailEfficiency(0, sailing.efficiency)).toBeGreaterThan(
+      calculateSailEfficiency(Math.PI, sailing.efficiency),
+    );
+    const force = calculateSailForwardForce(
+      {
+        directionX: 0,
+        directionZ: 1,
+        speed: 8,
+        gustMultiplier: 1,
+        simulationTime: 0,
+      },
+      0,
+      1,
+      "FULL",
+      BOATS.BALANCED_SKIF.sailing,
+      sailing,
+    );
     expect(force).toBeGreaterThan(0);
     expect(calculateSoftSpeedLimit(20, sailing.physics)).toBeLessThan(1);
   });
@@ -188,9 +257,11 @@ describe("naval movement", () => {
       );
       if (i === 900) expect(rough.linearSpeed).toBeGreaterThan(0);
     }
-    expect(Object.values(rough).every((value) =>
-      typeof value === "boolean" || Number.isFinite(value),
-    )).toBe(true);
+    expect(
+      Object.values(rough).every(
+        (value) => typeof value === "boolean" || Number.isFinite(value),
+      ),
+    ).toBe(true);
     expect(Math.abs(rough.pitch)).toBeLessThanOrEqual((25 * Math.PI) / 180);
     expect(Math.abs(rough.roll)).toBeLessThanOrEqual((30 * Math.PI) / 180);
     expect(forward.x + right.z).toBeCloseTo(0);

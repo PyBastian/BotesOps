@@ -9,7 +9,14 @@ export interface PublicOptionDefinition {
   displayName: string;
 }
 
-import type { RuntimeAmmunitionDefinition, RuntimeBoatDefinition, RuntimeRowingDefinition, RuntimeSailingDefinition, RuntimeWeaponDefinition, RuntimeWindDefinition } from "./index.js";
+import type {
+  RuntimeAmmunitionDefinition,
+  RuntimeBoatDefinition,
+  RuntimeRowingDefinition,
+  RuntimeSailingDefinition,
+  RuntimeWeaponDefinition,
+  RuntimeWindDefinition,
+} from "./index.js";
 
 export interface PublicGameConfig {
   gameVersion: string;
@@ -35,11 +42,14 @@ export interface PublicGameConfig {
     presets: Record<string, { size: number; islandCoverage: number }>;
   };
   ocean: {
-    seaStates: Record<string, {
-      turbulence: number;
-      amplitudeMultiplier: number;
-      speedMultiplier: number;
-    }>;
+    seaStates: Record<
+      string,
+      {
+        turbulence: number;
+        amplitudeMultiplier: number;
+        speedMultiplier: number;
+      }
+    >;
     physics: {
       seaLevel: number;
       components: Array<{
@@ -81,14 +91,17 @@ export interface PublicGameConfig {
     sampleWindowSeconds: number;
     qualityCooldownSeconds: number;
     defaultQuality: string;
-    qualityPresets: Record<string, {
-      pixelRatio: number;
-      shadows: boolean;
-      effects: boolean;
-      caustics: boolean;
-      waterSegments: number;
-      crestFoam: boolean;
-    }>;
+    qualityPresets: Record<
+      string,
+      {
+        pixelRatio: number;
+        shadows: boolean;
+        effects: boolean;
+        caustics: boolean;
+        waterSegments: number;
+        crestFoam: boolean;
+      }
+    >;
   };
   audio: Record<string, unknown>;
   ui: Record<string, unknown>;
@@ -98,11 +111,13 @@ export interface PublicGameConfig {
     trimColors: PublicColorDefinition[];
     hullPatterns: PublicOptionDefinition[];
     emblems: PublicOptionDefinition[];
-    weaponFinishes: Array<PublicColorDefinition & {
-      roughness: number;
-      metalness: number;
-      envMapIntensity: number;
-    }>;
+    weaponFinishes: Array<
+      PublicColorDefinition & {
+        roughness: number;
+        metalness: number;
+        envMapIntensity: number;
+      }
+    >;
     sailColors: PublicColorDefinition[];
     sailPatterns: PublicOptionDefinition[];
     sailEmblems: PublicOptionDefinition[];
