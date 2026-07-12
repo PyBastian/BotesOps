@@ -384,6 +384,10 @@ const configSchemaBase = z
         horizon_color: hexColor,
         sun_color: hexColor,
         sun_elevation: finite,
+        sun_disk_degrees: positive,
+        sun_halo_degrees: positive,
+        sun_disk_strength: nonNegative,
+        sun_halo_strength: nonNegative,
         cloud_coverage: z.number().min(0).max(1),
         cloud_speed: nonNegative,
         cloud_scale: positive,
@@ -542,6 +546,16 @@ const configSchemaBase = z
         restitution: nonNegative,
         shoreline_bounce: nonNegative,
         damage_enabled: z.boolean(),
+        island_damage: z
+          .object({
+            enabled: z.boolean(),
+            minimum_impact_speed: nonNegative,
+            damage_per_speed_unit: nonNegative,
+            maximum_damage: nonNegative,
+            cooldown_seconds: nonNegative,
+            camera_shake_multiplier: nonNegative,
+          })
+          .strict(),
       })
       .strict(),
     respawn: z
@@ -574,6 +588,16 @@ const configSchemaBase = z
         sample_window_seconds: positive,
         quality_cooldown_seconds: positive,
         default_quality: z.string().min(1),
+        performance_overlay: z
+          .object({
+            enabled: z.boolean(),
+            update_interval_ms: z.number().int().positive(),
+            smoothing_factor: z.number().min(0).max(1),
+            show_fps: z.boolean(),
+            show_frame_time: z.boolean(),
+            show_rtt: z.boolean(),
+          })
+          .strict(),
         quality_presets: z.record(qualitySchema),
       })
       .strict(),
@@ -1557,8 +1581,12 @@ export function calculateDamage(
   context: DamageContext,
   config: GameConfig["damage"],
 ): DamageResult {
+  const enabled =
+    context.kind === "environmental"
+      ? config.environmental_enabled
+      : context.playerDamageEnabled;
   if (
-    !context.playerDamageEnabled ||
+    !enabled ||
     (context.attackerId &&
       context.targetId === context.attackerId &&
       !config.friendly_fire)
@@ -1579,7 +1607,7 @@ export function calculateDamage(
   const rounded = Math.round(amount / config.round_to) * config.round_to;
   return {
     amount: Math.min(config.maximum, Math.max(0, rounded)),
-    creditedKill: rounded > 0,
+    creditedKill: rounded > 0 && context.kind !== "environmental",
   };
 }
 
@@ -2140,6 +2168,10 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
       horizonColor: config.sky.horizon_color,
       sunColor: config.sky.sun_color,
       sunElevation: config.sky.sun_elevation,
+      sunDiskDegrees: config.sky.sun_disk_degrees,
+      sunHaloDegrees: config.sky.sun_halo_degrees,
+      sunDiskStrength: config.sky.sun_disk_strength,
+      sunHaloStrength: config.sky.sun_halo_strength,
       cloudCoverage: config.sky.cloud_coverage,
       cloudSpeed: config.sky.cloud_speed,
       cloudScale: config.sky.cloud_scale,
@@ -2233,6 +2265,15 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
       sampleWindowSeconds: config.rendering.sample_window_seconds,
       qualityCooldownSeconds: config.rendering.quality_cooldown_seconds,
       defaultQuality: config.rendering.default_quality,
+      performanceOverlay: {
+        enabled: config.rendering.performance_overlay.enabled,
+        updateIntervalMs:
+          config.rendering.performance_overlay.update_interval_ms,
+        smoothingFactor: config.rendering.performance_overlay.smoothing_factor,
+        showFps: config.rendering.performance_overlay.show_fps,
+        showFrameTime: config.rendering.performance_overlay.show_frame_time,
+        showRtt: config.rendering.performance_overlay.show_rtt,
+      },
       qualityPresets: Object.fromEntries(
         Object.entries(config.rendering.quality_presets).map(([id, preset]) => [
           id,
@@ -2246,6 +2287,10 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
           },
         ]),
       ),
+    },
+    collisions: {
+      cameraShakeMultiplier:
+        config.collisions.island_damage.camera_shake_multiplier,
     },
     audio: {
       enabled: config.audio.enabled,

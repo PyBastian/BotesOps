@@ -483,6 +483,9 @@ progress::-webkit-progress-value {
 .health-meter::-moz-progress-bar {
   background: #df7772;
 }
+.health-meter.damage-flash {
+  filter: brightness(1.65);
+}
 .danger {
   border-color: #763b48;
   color: var(--danger);
@@ -581,7 +584,7 @@ progress::-webkit-progress-value {
 .debug {
   position: absolute;
   left: 0.75rem;
-  bottom: 0.75rem;
+  bottom: 3.2rem;
   margin: 0;
   padding: 0.75rem;
   background: #02070dcc;
@@ -593,6 +596,27 @@ progress::-webkit-progress-value {
     12px/1.5 ui-monospace,
     monospace;
   z-index: 6;
+}
+.performance-overlay {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  padding: 0.38rem 0.55rem;
+  border: 1px solid #8f744277;
+  border-radius: 0.35rem;
+  background: #07111cdb;
+  color: #d7d0bd;
+  font: 700 0.68rem/1 ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  z-index: 6;
+}
+.performance-overlay.warning {
+  color: #e8bd73;
+}
+.performance-overlay.critical {
+  border-color: #7b2636;
+  color: #f58d9c;
 }
 .hidden {
   display: none;

@@ -27,3 +27,13 @@ export interface ShotRejectedMessage {
   clientShotSequence: number;
   reason: string;
 }
+export interface BoatLandImpactMessage {
+  boatId: string;
+  x: number;
+  y: number;
+  z: number;
+  impactSpeed: number;
+  damage: number;
+  normalX: number;
+  normalZ: number;
+}

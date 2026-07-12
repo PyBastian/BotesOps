@@ -64,6 +64,7 @@ export class OceanRenderer {
   readonly mesh: Mesh;
   readonly seabed: Mesh;
   private readonly material: ShaderMaterial;
+  private fallbackMaterial?: MeshStandardMaterial;
   private readonly maskTexture: DataTexture;
   private readonly causticIntensity: number;
   private readonly crestFoamIntensity: number;
@@ -141,8 +142,8 @@ export class OceanRenderer {
         uCloudShadowStrength: { value: 0.12 },
         uCount: { value: active.length },
         uDir: {
-          value: padded.map((wave) =>
-            new Vector2(wave.directionX, wave.directionZ),
+          value: padded.map(
+            (wave) => new Vector2(wave.directionX, wave.directionZ),
           ),
         },
         uAmp: { value: padded.map((wave) => wave.amplitude) },
@@ -229,7 +230,9 @@ export class OceanRenderer {
           water = mix(water, seabed, seabedVisibility);
 
           float sunAmount = max(dot(normal, normalize(uSun)), 0.0);
+          vec3 halfVector = normalize(normalize(uSun) + viewDirection);
           float specular = pow(max(dot(reflect(-normalize(uSun), normal), viewDirection), 0.0), 52.0) * uSunReflection;
+          float waveHighlight = pow(max(dot(normal, halfVector), 0.0), 46.0) * uSunReflection * 0.28;
           float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0) * uFresnelStrength;
           float crest = smoothstep(0.38, 0.92, vHeight) * smoothstep(0.22, 0.7, 1.0 - normal.y) * uTurbulence * uCrestFoam;
           float shoreFoam = shoreline * (0.72 + 0.28 * sin(uTime * 2.1 + worldUv.x * 0.45 + worldUv.y * 0.37)) * uShorelineFoam;
@@ -250,7 +253,7 @@ export class OceanRenderer {
 
           float horizon = smoothstep(uMapExtent * 0.24, uMapExtent * 0.7, distance(cameraPosition, vWorldPosition));
           vec3 color = mix(water, uHorizon, horizon * 0.56);
-          color += uSunColor * (specular + sunAmount * 0.025);
+          color += uSunColor * (specular + waveHighlight + sunAmount * 0.025);
           color += vec3(fresnel * 0.18 + crest + shoreFoam + wake);
           gl_FragColor = vec4(color, 1.0);
         }
@@ -265,7 +268,12 @@ export class OceanRenderer {
     this.mesh.receiveShadow = true;
 
     this.seabed = new Mesh(
-      new PlaneGeometry(extent, extent, Math.min(48, segments), Math.min(48, segments)),
+      new PlaneGeometry(
+        extent,
+        extent,
+        Math.min(48, segments),
+        Math.min(48, segments),
+      ),
       new MeshStandardMaterial({
         color: visual.seabedDeepColor ?? 0x263d42,
         roughness: 1,
@@ -298,7 +306,13 @@ export class OceanRenderer {
     (this.material.uniforms.uSunColor!.value as Color).copy(color);
   }
 
-  setWake(x: number, z: number, velocityX: number, velocityZ: number, strength = 1) {
+  setWake(
+    x: number,
+    z: number,
+    velocityX: number,
+    velocityZ: number,
+    strength = 1,
+  ) {
     const speed = Math.hypot(velocityX, velocityZ);
     (this.material.uniforms.uWakePosition!.value as Vector2).set(x, z);
     if (speed > 0.05)
@@ -306,8 +320,10 @@ export class OceanRenderer {
         velocityX / speed,
         velocityZ / speed,
       );
-    this.material.uniforms.uWakeStrength!.value =
-      Math.min(0.7, speed * 0.018 * strength);
+    this.material.uniforms.uWakeStrength!.value = Math.min(
+      0.7,
+      speed * 0.018 * strength,
+    );
   }
 
   setClouds(x: number, z: number, coverage: number, shadowStrength: number) {
@@ -334,6 +350,16 @@ export class OceanRenderer {
       : 0;
   }
 
+  useFallbackMaterial() {
+    if (this.fallbackMaterial) return;
+    this.fallbackMaterial = new MeshStandardMaterial({
+      color: 0x0b4656,
+      roughness: 0.78,
+      metalness: 0.05,
+    });
+    this.mesh.material = this.fallbackMaterial;
+  }
+
   update(time: number) {
     this.material.uniforms.uTime!.value = time;
   }
@@ -343,6 +369,7 @@ export class OceanRenderer {
     (this.seabed.material as MeshStandardMaterial).dispose();
     this.mesh.geometry.dispose();
     this.material.dispose();
+    this.fallbackMaterial?.dispose();
     this.maskTexture.dispose();
     this.mesh.removeFromParent();
   }

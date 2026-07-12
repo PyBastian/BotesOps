@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createPublicConfigResponse,
   createRoomConfig,
+  calculateDamage,
   deepMerge,
   gameConfigSchema,
   loadGameConfig,
@@ -152,6 +153,29 @@ describe("central configuration", () => {
     expect(one.config.uploadServer.uploadRateLimit).toBe(4);
     expect(one.config.combat.trajectorySegments).toBe(48);
     expect(one.config.audio.maximumSimultaneousSounds).toBe(32);
+    expect(one.config.rendering.performanceOverlay.updateIntervalMs).toBe(250);
+    expect(one.config.sky.sunDiskDegrees).toBe(1.4);
+    expect(one.config.collisions.cameraShakeMultiplier).toBe(0.12);
+  });
+
+  it("allows configured environmental damage without player damage", () => {
+    const config = loadGameConfig({
+      environment: "development",
+      rootDirectory,
+      environmentVariables: {},
+    });
+    expect(
+      calculateDamage(
+        {
+          kind: "environmental",
+          baseDamage: 12,
+          playerDamageEnabled: false,
+          attackerId: "environment",
+          targetId: "boat",
+        },
+        config.damage,
+      ),
+    ).toEqual({ amount: 12, creditedKill: false });
   });
 
   it("rejects incoherent workshop and upload limits", () => {

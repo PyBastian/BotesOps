@@ -239,6 +239,10 @@ sky:
   horizon_color: "#9bc5c4"
   sun_color: "#ffd6a1"
   sun_elevation: 38
+  sun_disk_degrees: 1.4
+  sun_halo_degrees: 8
+  sun_disk_strength: 1.8
+  sun_halo_strength: 0.34
   cloud_coverage: 0.38
   cloud_speed: 0.8
   cloud_scale: 1
@@ -489,7 +493,14 @@ collisions:
   maximum_impulse: 5
   restitution: 1.1
   shoreline_bounce: 0.24
-  damage_enabled: false
+  damage_enabled: true
+  island_damage:
+    enabled: true
+    minimum_impact_speed: 3.5
+    damage_per_speed_unit: 4
+    maximum_damage: 40
+    cooldown_seconds: 0.75
+    camera_shake_multiplier: 0.12
 
 respawn:
   delay_seconds: 4
@@ -514,6 +525,13 @@ rendering:
   sample_window_seconds: 2
   quality_cooldown_seconds: 5
   default_quality: medium
+  performance_overlay:
+    enabled: true
+    update_interval_ms: 250
+    smoothing_factor: 0.12
+    show_fps: true
+    show_frame_time: true
+    show_rtt: true
   quality_presets:
     low:
       {

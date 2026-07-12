@@ -18,6 +18,7 @@ export class GameHud {
   private feedback = document.createElement("span");
   private previousSailState = "FURLED";
   private feedbackUntil = 0;
+  private damageFlashUntil = 0;
 
   constructor(name: string, code: string, leave: () => void) {
     this.element.className = "hud dark-fantasy-hud";
@@ -163,6 +164,10 @@ export class GameHud {
       "visible",
       performance.now() < this.feedbackUntil,
     );
+    this.health.classList.toggle(
+      "damage-flash",
+      performance.now() < this.damageFlashUntil,
+    );
   }
 
   setCount(n: number) {
@@ -170,6 +175,9 @@ export class GameHud {
   }
   setPlaygroundStats(targets: number, water: number, islands: number) {
     this.playground.textContent = `Targets ${targets} · Water ${water} · Islands ${islands}`;
+  }
+  flashDamage(durationMs = 260) {
+    this.damageFlashUntil = performance.now() + durationMs;
   }
 }
 

@@ -13,6 +13,7 @@ import type {
   WeaponTriggerStartMessage,
 } from "../messages/clientMessages.js";
 import type { SetSailStateMessage } from "../messages/clientMessages.js";
+import type { BoatLandImpactMessage } from "../messages/serverMessages.js";
 import type { SailState } from "../naval/sailing.js";
 import { clamp } from "../simulation/movement.js";
 const plain = (v: unknown): v is Record<string, unknown> =>
@@ -152,5 +153,31 @@ export function validateSailState(
   return {
     sailState: v.sailState as SailState,
     inputSequence: v.inputSequence as number,
+  };
+}
+
+export function validateBoatLandImpact(
+  v: unknown,
+): BoatLandImpactMessage | null {
+  if (
+    !plain(v) ||
+    typeof v.boatId !== "string" ||
+    !v.boatId ||
+    ![v.x, v.y, v.z, v.impactSpeed, v.damage, v.normalX, v.normalZ].every(
+      (value) => typeof value === "number" && Number.isFinite(value),
+    ) ||
+    (v.impactSpeed as number) < 0 ||
+    (v.damage as number) < 0
+  )
+    return null;
+  return {
+    boatId: v.boatId,
+    x: v.x as number,
+    y: v.y as number,
+    z: v.z as number,
+    impactSpeed: v.impactSpeed as number,
+    damage: v.damage as number,
+    normalX: v.normalX as number,
+    normalZ: v.normalZ as number,
   };
 }

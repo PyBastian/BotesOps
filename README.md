@@ -40,7 +40,7 @@ pnpm dev
 
 Open `http://localhost:5173`, enter a name, and create a room. Copy the invite link into a second tab, enter another name, and join. The development Playground is at `http://localhost:2567/playground`.
 
-Commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm format`.
+Commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm test:browser`, `pnpm lint`, `pnpm typecheck`, `pnpm format`.
 
 ## Presentation systems
 

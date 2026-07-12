@@ -23,6 +23,7 @@ export const NAVAL_SERVER_MESSAGE = {
   SHOT_REJECTED: "naval:shot-rejected",
   WATER_IMPACT: "naval:water-impact",
   LAND_IMPACT: "naval:land-impact",
+  BOAT_LAND_IMPACT: "naval:boat-land-impact",
   EXPLOSION: "naval:explosion",
   BOAT_DAMAGED: "naval:boat-damaged",
   BOAT_DESTROYED: "naval:boat-destroyed",

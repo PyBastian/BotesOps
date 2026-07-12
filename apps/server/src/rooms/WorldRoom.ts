@@ -141,6 +141,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     reloadUntil: new Map(),
     invulnerableUntil: new Map(),
     collisionCooldown: new Map(),
+    environmentDamageCooldown: new Map(),
     recoveryUntil: new Map(),
     projectileCounter: 0,
     sailSequences: new Map(),
@@ -527,6 +528,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     this.navalRuntime.invulnerableUntil.delete(client.sessionId);
     this.navalRuntime.lastShotSequence.delete(client.sessionId);
     this.navalRuntime.collisionCooldown.delete(client.sessionId);
+    this.navalRuntime.environmentDamageCooldown.delete(client.sessionId);
     this.navalRuntime.recoveryUntil.delete(client.sessionId);
     this.navalRuntime.sailSequences.delete(client.sessionId);
     this.navalRuntime.sailCooldownUntil.delete(client.sessionId);

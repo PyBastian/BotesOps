@@ -5,6 +5,7 @@ import {
   sampleIslandSignedDistance,
   safeSpawn,
 } from "../src/naval/IslandGenerator";
+import { calculateIslandImpactDamage } from "../src/naval/NavalSimulation";
 describe("island generation", () => {
   it("is deterministic, bounded and approximately covers target", () => {
     const a = generateIslands(300, 0.1, 123),
@@ -43,5 +44,22 @@ describe("island generation", () => {
         island!.centerZ,
       ),
     ).toBeGreaterThan(0);
+  });
+
+  it("calculates capped impact damage only above the speed threshold", () => {
+    const settings = {
+      enabled: true,
+      minimum_impact_speed: 3.5,
+      damage_per_speed_unit: 4,
+      maximum_damage: 40,
+      cooldown_seconds: 0.75,
+      camera_shake_multiplier: 0.12,
+    };
+    expect(calculateIslandImpactDamage(3, settings)).toBe(0);
+    expect(calculateIslandImpactDamage(5, settings)).toBe(6);
+    expect(calculateIslandImpactDamage(30, settings)).toBe(40);
+    expect(
+      calculateIslandImpactDamage(30, { ...settings, enabled: false }),
+    ).toBe(0);
   });
 });

@@ -10,6 +10,7 @@ import {
   shortestAngleLerp,
   simulateMovement,
   validateDisplayName,
+  validateBoatLandImpact,
   validatePing,
   validatePlayerInput,
   validateRoomCode,
@@ -48,6 +49,25 @@ describe("display names", () => {
     expect(validateDisplayName("x").ok).toBe(false);
     expect(validateDisplayName("x".repeat(21)).ok).toBe(false);
     expect(validateDisplayName("ok\nno").ok).toBe(false);
+  });
+});
+describe("server impact events", () => {
+  it("accepts finite boat-land impact payloads and rejects invalid values", () => {
+    expect(
+      validateBoatLandImpact({
+        boatId: "boat-1",
+        x: 1,
+        y: 0.5,
+        z: -2,
+        impactSpeed: 5,
+        damage: 6,
+        normalX: 0.8,
+        normalZ: 0.6,
+      }),
+    ).toMatchObject({ boatId: "boat-1", damage: 6 });
+    expect(
+      validateBoatLandImpact({ boatId: "boat-1", impactSpeed: Infinity }),
+    ).toBeNull();
   });
 });
 describe("input", () => {

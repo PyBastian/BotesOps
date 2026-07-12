@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "pnpm --filter @game/config build && pnpm --filter @game/protocol build && concurrently -n server,client -c magenta,cyan \"pnpm --filter @game/server dev\" \"pnpm --filter @game/client dev\"",
     "build": "pnpm -r build",
-    "test": "pnpm --filter @game/protocol build && vitest run",
+    "test": "pnpm --filter @game/config build && pnpm --filter @game/protocol build && vitest run",
+    "test:browser": "playwright test",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
     "config:validate": "pnpm --filter @game/config build && node scripts/config.mjs validate",
@@ -24,8 +25,9 @@
     "assets:report": "node scripts/assets.mjs report"
   },
   "devDependencies": {
-    "@gltf-transform/cli": "4.4.1",
     "@eslint/js": "9.30.1",
+    "@gltf-transform/cli": "4.4.1",
+    "@playwright/test": "1.53.1",
     "@types/node": "24.0.13",
     "concurrently": "9.2.0",
     "eslint": "9.30.1",

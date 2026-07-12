@@ -57,6 +57,8 @@ The browser receives `GET /api/config/public` with a deterministic SHA-256 check
 - Sail controls are `Q` to furl one step, `E` to deploy one step, and `WASD`/arrow keys remain throttle and steering. The HUD exposes current/target state, deployment, wind angle, gust multiplier, rowing force, sail force, and crosswind drift.
 - Sail cosmetics live under `customization.sail` and are sanitized server-side with hull/weapon selections. Public config exposes colors, patterns, emblems, and rope colors to the workshop and preview.
 - Change target FPS under `rendering.target_fps` and the visual quality levels under `rendering.quality_presets`. The client uses `requestAnimationFrame`; dynamic quality changes visual settings only and never physics or network rates.
+- The always-visible performance overlay is configured under `rendering.performance_overlay`; it reports smoothed FPS, frame time, and the existing RTT probe without affecting the detailed F3 diagnostics panel.
+- Island impact damage is configured under `collisions.island_damage`. It is server-authoritative, thresholded, capped, and independently cooldown-limited from visual collision events.
 
 ## Adding definitions
 

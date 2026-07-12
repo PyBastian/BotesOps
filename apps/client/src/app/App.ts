@@ -12,6 +12,7 @@ import { NetworkClient } from "../network/NetworkClient";
 import { RoomConnection } from "../network/RoomConnection";
 import { ReconnectionManager } from "../network/ReconnectionManager";
 import { GameSession } from "../game/GameSession";
+import { waitForGameplayReadiness } from "../game/GameplayReadiness";
 import { GameErrorView } from "../ui/GameErrorView";
 import {
   loadPlayerProfile,
@@ -154,11 +155,9 @@ export class App {
   }
 
   private async enter(room: Room<WorldState>, name: string) {
+    let session: GameSession | undefined;
     try {
-      if (!room.state?.islands)
-        await new Promise<void>((resolve) =>
-          room.onStateChange.once(() => resolve()),
-        );
+      await waitForGameplayReadiness(room);
       this.staging?.dispose();
       this.root.replaceChildren();
       this.state = { type: "IN_ROOM", roomCode: room.roomId };
@@ -168,18 +167,22 @@ export class App {
         displayName: name,
       });
       this.attachRoomLifecycle(room, name);
-      this.session = new GameSession(
+      session = new GameSession({
         room,
         name,
-        this.root,
-        () => void this.leave(room),
-        this.publicConfig,
-        this.profile,
-        () => savePlayerProfile(this.profile),
-        (error) => this.showGameError(room, name, error),
-      );
+        container: this.root,
+        leave: () => void this.leave(room),
+        publicConfig: this.publicConfig,
+        profile: this.profile,
+        saveProfile: () => savePlayerProfile(this.profile),
+        onError: (error) => this.showGameError(room, name, error),
+      });
+      await session.initialize();
+      await session.start();
+      this.session = session;
       history.replaceState(null, "", `?room=${room.roomId}`);
     } catch (error) {
+      session?.dispose();
       this.showGameError(room, name, error);
     }
   }

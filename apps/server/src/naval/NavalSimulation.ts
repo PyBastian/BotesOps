@@ -23,6 +23,7 @@ import {
   toRuntimeBoatDefinition,
   toRuntimeWeaponDefinition,
   type RuntimeAmmunitionDefinition,
+  type GameConfig,
 } from "@game/config";
 import { gameConfig } from "../config/serverConfig.js";
 import type { WorldRoom } from "../rooms/WorldRoom.js";
@@ -40,6 +41,7 @@ export interface NavalRuntime {
   reloadUntil: Map<string, number>;
   invulnerableUntil: Map<string, number>;
   collisionCooldown: Map<string, number>;
+  environmentDamageCooldown: Map<string, number>;
   recoveryUntil: Map<string, number>;
   projectileCounter: number;
   sailSequences: Map<string, number>;
@@ -243,6 +245,18 @@ export function simulateNaval(
     }
   }
 }
+
+export function calculateIslandImpactDamage(
+  impactSpeed: number,
+  settings: GameConfig["collisions"]["island_damage"],
+) {
+  if (!settings.enabled) return 0;
+  const excessSpeed = Math.max(0, impactSpeed - settings.minimum_impact_speed);
+  return Math.min(
+    settings.maximum_damage,
+    excessSpeed * settings.damage_per_speed_unit,
+  );
+}
 function normalizeSailState(value: string): SailState {
   return value === "HALF" || value === "FULL" ? value : "FURLED";
 }
@@ -290,6 +304,7 @@ function resolveIsland(
       boat.x += normalX * penetration;
       boat.z += normalZ * penetration;
       const into = boat.velocityX * normalX + boat.velocityZ * normalZ;
+      const impactSpeed = Math.max(0, -into);
       if (into < 0) {
         const bounce = gameConfig.collisions.shoreline_bounce;
         boat.velocityX -= normalX * into * (1 + bounce);
@@ -300,15 +315,56 @@ function resolveIsland(
       boat.linearSpeed =
         boat.velocityX * Math.sin(boat.rotationY) +
         boat.velocityZ * Math.cos(boat.rotationY);
+      let collisionDamage = 0;
+      let impactSent = false;
+      const damageSettings = gameConfig.collisions.island_damage;
+      const damageLast =
+        runtime.environmentDamageCooldown.get(boat.id) ?? -Infinity;
+      if (
+        gameConfig.collisions.damage_enabled &&
+        gameConfig.damage.environmental_enabled &&
+        !boat.invulnerable &&
+        state.simulationTime - damageLast >= damageSettings.cooldown_seconds
+      ) {
+        collisionDamage = calculateIslandImpactDamage(
+          impactSpeed,
+          damageSettings,
+        );
+        if (collisionDamage > 0) {
+          runtime.environmentDamageCooldown.set(boat.id, state.simulationTime);
+          damage(
+            room,
+            state,
+            boat,
+            "environment",
+            collisionDamage,
+            "environmental",
+          );
+          room.broadcast(NAVAL_SERVER_MESSAGE.BOAT_LAND_IMPACT, {
+            boatId: boat.id,
+            x: boat.x,
+            y: boat.y,
+            z: boat.z,
+            impactSpeed,
+            damage: collisionDamage,
+            normalX,
+            normalZ,
+          });
+          impactSent = true;
+        }
+      }
       const last = runtime.collisionCooldown.get(boat.id) ?? -Infinity;
-      if (state.simulationTime - last > 0.35) {
+      if (!impactSent && state.simulationTime - last > 0.35) {
         runtime.collisionCooldown.set(boat.id, state.simulationTime);
-        room.broadcast(NAVAL_SERVER_MESSAGE.LAND_IMPACT, {
+        room.broadcast(NAVAL_SERVER_MESSAGE.BOAT_LAND_IMPACT, {
           boatId: boat.id,
           x: boat.x,
           y: boat.y,
           z: boat.z,
-          size: Math.min(2, Math.abs(into) * 0.2),
+          impactSpeed,
+          damage: collisionDamage,
+          normalX,
+          normalZ,
         });
       }
     }

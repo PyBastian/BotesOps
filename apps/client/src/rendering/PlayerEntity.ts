@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
@@ -39,10 +38,7 @@ import { BOAT_MATERIAL_PROFILES } from "./materialProfiles";
 import { disposeObject } from "./ResourceTracker";
 import { SAIL_HEIGHT, SAIL_WIDTH, sailBounds } from "./sailGeometry";
 import { ChargeIndicator, type ChargeIndicatorState } from "./ChargeIndicator";
-import {
-  acquireSailTexture,
-  releaseSailTexture,
-} from "./SailTextureCache";
+import { acquireSailTexture, releaseSailTexture } from "./SailTextureCache";
 import { apparentWind, sailResponse } from "./sailDynamics";
 
 function label(name: string) {
@@ -321,7 +317,6 @@ export class PlayerEntity {
   private readonly boomPivot = new Group();
   private readonly sailMesh: Mesh;
   private readonly furledSail: Mesh;
-  private readonly pennant: Mesh;
   private readonly oars: Mesh[] = [];
   private readonly riggingMeshes: Mesh[] = [];
   private readonly sailReefBand: Mesh;
@@ -447,12 +442,6 @@ export class PlayerEntity {
       this.sailReefBand,
       this.furledSail,
     );
-    this.pennant = new Mesh(
-      new ConeGeometry(0.08, 0.5, 4),
-      new MeshBasicMaterial({ color: 0x7b2636 }),
-    );
-    this.pennant.position.set(0, 4.93, -0.15);
-    this.mastRoot.add(this.pennant);
     for (const side of [-1, 1]) {
       const oar = new Mesh(
         new CylinderGeometry(0.035, 0.05, 1.5, 6),
@@ -722,9 +711,7 @@ export class PlayerEntity {
       for (const material of materials) {
         const pbr = material as MeshStandardMaterial;
         if ("roughness" in pbr) {
-          pbr.color?.setHex(
-            colorValue(profile.weaponColor, finish.value),
-          );
+          pbr.color?.setHex(colorValue(profile.weaponColor, finish.value));
           pbr.roughness = finish.roughness;
           pbr.metalness = finish.metalness;
           pbr.envMapIntensity = finish.envMapIntensity;
@@ -848,8 +835,7 @@ export class PlayerEntity {
       this.visualTiltRoot,
       player.connected ? (player.invulnerable ? 0.68 : 1) : 0.32,
     );
-    if (!this.alive || !this.connected)
-      this.chargeIndicator?.set(0, "HIDDEN");
+    if (!this.alive || !this.connected) this.chargeIndicator?.set(0, "HIDDEN");
   }
 
   setPreviewAim(yaw: number, pitch: number) {
@@ -953,8 +939,6 @@ export class PlayerEntity {
     }
     positions.needsUpdate = true;
     uvs.needsUpdate = true;
-    this.pennant.rotation.z =
-      Math.sin(this.wind.simulationTime * 5) * 0.12 * this.wind.gustMultiplier;
     this.damageSmoke.position.y =
       2.05 + Math.sin(this.wind.simulationTime * 1.4) * 0.12;
     this.damageSmoke.rotation.y += dt * 0.22;
@@ -1001,7 +985,8 @@ export class PlayerEntity {
     this.wakeRoot.rotation.y = angleDelta(velocityAngle, this.root.rotation.y);
     const intensity = this.alive ? Math.min(1, speed / 10) : 0;
     this.wakeMeshes.forEach((wake, index) => {
-      const turnFoam = index > 1 ? Math.min(0.3, Math.abs(this.turnRate) * 0.2) : 0;
+      const turnFoam =
+        index > 1 ? Math.min(0.3, Math.abs(this.turnRate) * 0.2) : 0;
       const material = wake.material as MeshBasicMaterial;
       material.opacity =
         (intensity * (index === 0 ? 0.35 : 0.22) + turnFoam) *

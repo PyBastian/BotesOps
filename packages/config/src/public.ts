@@ -29,6 +29,10 @@ export interface SkyConfig {
   horizonColor: string;
   sunColor: string;
   sunElevation: number;
+  sunDiskDegrees: number;
+  sunHaloDegrees: number;
+  sunDiskStrength: number;
+  sunHaloStrength: number;
   cloudCoverage: number;
   cloudSpeed: number;
   cloudScale: number;
@@ -187,6 +191,14 @@ export interface PublicGameConfig {
     sampleWindowSeconds: number;
     qualityCooldownSeconds: number;
     defaultQuality: string;
+    performanceOverlay: {
+      enabled: boolean;
+      updateIntervalMs: number;
+      smoothingFactor: number;
+      showFps: boolean;
+      showFrameTime: boolean;
+      showRtt: boolean;
+    };
     qualityPresets: Record<
       string,
       {
@@ -198,6 +210,9 @@ export interface PublicGameConfig {
         crestFoam: boolean;
       }
     >;
+  };
+  collisions: {
+    cameraShakeMultiplier: number;
   };
   audio: {
     enabled: boolean;
