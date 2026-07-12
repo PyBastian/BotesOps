@@ -1,154 +1,319 @@
 import {
+  AmbientLight,
   Color,
-  BoxGeometry,
-  CylinderGeometry,
-  HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
-  PerspectiveCamera,
-  Scene,
-  Vector3,
-  WebGLRenderer,
   DirectionalLight,
   Fog,
-  PointLight,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RingGeometry,
+  Scene,
+  SphereGeometry,
+  Vector3,
+  WebGLRenderer,
 } from "three";
 import {
-  createOceanConfig,
+  BOATS,
   PlayerState,
+  blendOceanConfig,
+  blendWindState,
+  calculateWindState,
+  createOceanConfig,
+  damp,
+  sampleHullBuoyancy,
+  simulateBoat,
+  type BoatSnapshot,
   type PlayerLoadoutSelection,
+  type SailState,
+  type SailingDefinition,
+  type WindSimulationDefinition,
+  type WindState,
 } from "@game/protocol";
-import type { SailState } from "@game/protocol";
-import { AssetManager } from "../assets/AssetManager";
-import { OceanRenderer } from "./naval/OceanRenderer";
+import type { PublicGameConfig } from "@game/config/public";
 import { PlayerEntity } from "./PlayerEntity";
+import { OceanRenderer } from "./naval/OceanRenderer";
 import { disposeObject } from "./ResourceTracker";
+import { parseMenuPreviewConfig } from "./menuPreviewConfig";
+
+const FALLBACK_SAILING: SailingDefinition = {
+  enabled: true,
+  defaultState: "FURLED",
+  transition: {
+    furledToHalfSeconds: 1,
+    halfToFullSeconds: 1,
+    fullToHalfSeconds: 1,
+    halfToFurledSeconds: 1,
+    minimumChangeIntervalSeconds: 0,
+  },
+  states: {
+    FURLED: {
+      deployment: 0,
+      windForceMultiplier: 0,
+      lateralForceMultiplier: 0,
+      steeringMultiplier: 0.8,
+      stabilityMultiplier: 1,
+      dragMultiplier: 1,
+    },
+    HALF: {
+      deployment: 0.5,
+      windForceMultiplier: 0.8,
+      lateralForceMultiplier: 0.7,
+      steeringMultiplier: 0.9,
+      stabilityMultiplier: 0.8,
+      dragMultiplier: 1.05,
+    },
+    FULL: {
+      deployment: 1,
+      windForceMultiplier: 1,
+      lateralForceMultiplier: 1,
+      steeringMultiplier: 0.75,
+      stabilityMultiplier: 0.6,
+      dragMultiplier: 1.1,
+    },
+  },
+  efficiency: {
+    directTailwind: 1,
+    rearQuarter: 0.8,
+    crosswind: 0.6,
+    frontQuarter: 0.2,
+    directHeadwind: -0.25,
+    smoothing: 0.2,
+  },
+  physics: {
+    forwardForceMultiplier: 1,
+    lateralForceMultiplier: 1,
+    yawTorqueMultiplier: 0.02,
+    rollTorqueMultiplier: 0.01,
+    maximumSailBonusSpeed: 8,
+    absoluteMaximumSpeed: 22,
+    softSpeedLimitStart: 17,
+    headwindDragMultiplier: 1.5,
+    airborneForceMultiplier: 0.2,
+    shallowWaterForceMultiplier: 0.65,
+  },
+};
+
+const FALLBACK_WIND: WindSimulationDefinition = {
+  enabled: true,
+  preset: {
+    baseSpeed: 6,
+    minimumSpeed: 3,
+    maximumSpeed: 9,
+    directionVariationDeg: 20,
+    directionChangeSpeed: 0.025,
+    gustFrequency: 0.14,
+    gustStrength: 0.28,
+    gustDurationSeconds: 3,
+  },
+  seed: 9217,
+  baseDirectionDeg: 35,
+  directionMode: "slow_shifting",
+};
+
+export interface PreviewConfiguration {
+  seaState?: string;
+  windPreset?: string;
+}
+
+export interface PreviewOptions {
+  menu?: boolean;
+}
 
 export class CustomizationPreviewRenderer {
   readonly element = document.createElement("canvas");
   readonly ready: Promise<void>;
-  private readonly renderer: WebGLRenderer;
+  readonly failed: boolean;
   private readonly camera = new PerspectiveCamera(38, 1, 0.1, 100);
   private readonly scene = new Scene();
-  private readonly assets = new AssetManager();
-  private readonly ocean: OceanRenderer;
-  private readonly player: PlayerEntity;
+  private readonly config;
+  private readonly publicConfig?: PublicGameConfig;
+  private readonly menuFraming: boolean;
   private readonly playerState = new PlayerState();
+  private readonly ocean!: OceanRenderer;
+  private readonly player!: PlayerEntity;
+  private readonly renderer?: WebGLRenderer;
+  private readonly effects = new Group();
+  private foam!: Mesh;
+  private wake!: Mesh;
+  private readonly spray: Mesh[] = [];
+  private oceanConfig;
+  private targetOceanConfig;
+  private seaState: string;
+  private windDefinition: WindSimulationDefinition;
+  private wind: WindState;
+  private boat: BoatSnapshot;
+  private sailRuntime = {
+    currentState: "FULL" as SailState,
+    targetState: "FULL" as SailState,
+    deployment: 1,
+    transitionStartedAtTick: 0,
+  };
   private angle = 0.65;
   private elevation = 0.55;
-  private distance = 10;
+  private distance: number;
   private pointerId?: number;
   private previousX = 0;
   private previousY = 0;
   private inactive = 0;
   private frame = 0;
-  private previewSail: SailState = "FULL";
+  private lastFrame = 0;
+  private simulationTime = 0;
+  private disposed = false;
+  private reducedMotion = false;
+  private sailingDemo = false;
+  private cameraTarget = new Vector3();
+  private renderTarget = new Vector3();
+  private visualY = 0.5;
+  private visualPitch = 0;
+  private visualRoll = 0;
 
   constructor(
     private readonly container: HTMLElement,
     selection: PlayerLoadoutSelection,
+    publicConfig?: PublicGameConfig,
+    forceReducedMotion = false,
+    options: PreviewOptions = {},
   ) {
+    this.publicConfig = publicConfig;
+    this.menuFraming = options.menu ?? false;
+    this.config = parseMenuPreviewConfig(publicConfig?.menuPreview);
+    this.reducedMotion = forceReducedMotion;
+    this.distance = Math.min(
+      this.config.camera.maximumDistance,
+      Math.max(
+        this.config.camera.minimumDistance,
+        Math.max(
+          this.config.camera.defaultDistance,
+          this.menuFraming
+            ? this.config.camera.maximumDistance
+            : this.config.camera.defaultDistance,
+        ),
+      ),
+    );
+    this.seaState = publicConfig?.ocean.seaStates.normal
+      ? "normal"
+      : (Object.keys(publicConfig?.ocean.seaStates ?? {})[0] ?? "normal");
+    this.oceanConfig = this.makeOceanConfig(this.seaState);
+    this.targetOceanConfig = this.oceanConfig;
+    this.windDefinition = this.makeWindDefinition(
+      publicConfig?.wind.preset ?? "normal",
+    );
+    this.wind = calculateWindState(this.windDefinition, 0);
+    this.boat = {
+      x: 0,
+      y: 0.5,
+      z: 0,
+      velocityX: 0,
+      velocityY: 0,
+      velocityZ: 0,
+      yaw: 0,
+      pitch: 0,
+      roll: 0,
+      yawVelocity: 0,
+      pitchVelocity: 0,
+      rollVelocity: 0,
+      linearSpeed: 0,
+      angularSpeed: 0,
+      throttle: 0,
+      steering: 0,
+      grounded: false,
+      inShallowWater: false,
+    };
+
     this.element.className = "preview-canvas";
-    this.renderer = new WebGLRenderer({
-      canvas: this.element,
-      antialias: true,
-      alpha: true,
-    });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    if (!this.config.enabled) {
+      this.failed = true;
+      this.ready = Promise.resolve();
+      return;
+    }
+    try {
+      this.renderer = new WebGLRenderer({
+        canvas: this.element,
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
+    } catch (error) {
+      this.failed = true;
+      this.ready = Promise.resolve();
+      if (import.meta.env.DEV) console.warn("Menu preview unavailable", error);
+      return;
+    }
+    this.failed = false;
+    this.renderer.setPixelRatio(
+      Math.min(devicePixelRatio, this.config.maximumPixelRatio) *
+        this.config.renderScale,
+    );
     this.renderer.outputColorSpace = "srgb";
+    this.renderer.setClearColor(0x0a1a27, 1);
     this.renderer.toneMapping = 4;
     this.renderer.toneMappingExposure = 1.08;
-    this.scene.background = new Color(0x0b2534);
-    this.scene.fog = new Fog(0x0b2534, 13, 34);
-    this.scene.add(new HemisphereLight(0xd8f5ff, 0x243c4f, 1.8));
-    const sun = new DirectionalLight(0xffe4bd, 2.4);
-    sun.position.set(-8, 14, 6);
-    this.scene.add(sun);
-    this.ocean = new OceanRenderer(30, createOceanConfig(17, 0.25));
+    this.scene.background = new Color(0x0a1a27);
+    this.scene.fog = new Fog(0x0a1a27, 14, 38);
+    this.scene.add(new HemisphereLight(0xd8f5ff, 0x182533, 1.7));
+    this.scene.add(new AmbientLight(0x7e9da5, 0.28));
+    const lanternLight = new DirectionalLight(0xffd39c, 2.1);
+    lanternLight.position.set(-8, 12, 6);
+    lanternLight.castShadow = true;
+    lanternLight.shadow.mapSize.set(512, 512);
+    this.scene.add(lanternLight);
+    const moon = new Mesh(
+      new SphereGeometry(1.65, 20, 12),
+      new MeshBasicMaterial({ color: 0xd9dfd2 }),
+    );
+    moon.position.set(-8, 8, -24);
+    this.scene.add(moon);
+    this.ocean = new OceanRenderer(
+      this.config.previewWorldSize,
+      this.oceanConfig,
+      this.config.oceanResolution,
+      publicConfig?.ocean.visual,
+    );
     this.scene.add(this.ocean.mesh);
-    const workshop = new Mesh(
-      new CylinderGeometry(5.2, 5.7, 0.45, 12),
-      new MeshStandardMaterial({ color: 0x513c2d, roughness: 0.82 }),
-    );
-    workshop.position.y = -0.38;
-    workshop.receiveShadow = true;
-    this.scene.add(workshop);
-    const dock = new Mesh(
-      new BoxGeometry(12, 0.28, 3.2),
-      new MeshStandardMaterial({ color: 0x2b2527, roughness: 0.92 }),
-    );
-    dock.position.set(0, -0.1, -3.4);
-    this.scene.add(dock);
-    for (const x of [-4.6, 4.6]) {
-      const post = new Mesh(
-        new BoxGeometry(0.28, 3.8, 0.28),
-        new MeshStandardMaterial({ color: 0x19171a, roughness: 0.9 }),
-      );
-      post.position.set(x, 1.8, -3.4);
-      this.scene.add(post);
-      const lantern = new PointLight(0xc58a52, 1.8, 8, 2);
-      lantern.position.set(x, 3.1, -3.1);
-      this.scene.add(lantern);
-    }
+
     Object.assign(this.playerState, {
-      // The workshop has its own title; avoid duplicating the in-game nameplate
-      // inside the preview scene.
       displayName: "",
       x: 0,
-      y: 0.55,
+      y: 0.5,
       z: 0,
       color: 0x1677b8,
+      health: 100,
+      maxHealth: 100,
+      alive: true,
+      connected: true,
       invulnerable: false,
-      hullColorId: selection.cosmeticProfile.hullColorId,
-      secondaryColorId: selection.cosmeticProfile.secondaryColorId,
-      trimColorId: selection.cosmeticProfile.trimColorId,
-      hullPatternId: selection.cosmeticProfile.hullPatternId,
-      emblemId: selection.cosmeticProfile.emblemId,
-      weaponFinishId: selection.cosmeticProfile.weaponFinishId,
-      sailColorId: selection.sailCosmeticProfile.sailColorId,
-      sailPatternId: selection.sailCosmeticProfile.sailPatternId,
-      sailEmblemId: selection.sailCosmeticProfile.sailEmblemId,
-      ropeColorId: selection.sailCosmeticProfile.ropeColorId,
-      sailState: this.previewSail,
-      targetSailState: this.previewSail,
+      rotationY: 0,
+      pitch: 0,
+      roll: 0,
+      sailState: "FULL",
+      targetSailState: "FULL",
       sailDeployment: 1,
     });
     this.player = new PlayerEntity(this.playerState, false);
-    this.player.setWind({
-      directionX: 0.65,
-      directionZ: 0.76,
-      speed: 7,
-      gustMultiplier: 1.1,
-      simulationTime: 0,
-    });
+    this.player.setWind(this.wind);
     this.scene.add(this.player.root);
+    this.createEffects();
     this.setSelection(selection);
-    this.ready = Promise.all([
-      this.assets
-        .loadModel("boat-speed-a")
-        .then((model) => this.player.setBoatTemplate(model))
-        .catch(() => undefined),
-      this.assets
-        .loadModel("cannon")
-        .then((model) => this.player.setCannonTemplate(model))
-        .catch(() => undefined),
-    ]).then(() => undefined);
+    this.ready = Promise.resolve();
     this.element.addEventListener("pointerdown", this.pointerDown);
     this.element.addEventListener("pointermove", this.pointerMove);
     this.element.addEventListener("pointerup", this.pointerUp);
     this.element.addEventListener("pointercancel", this.pointerUp);
     this.element.addEventListener("wheel", this.wheel, { passive: false });
-    window.addEventListener("keydown", this.keydown);
     window.addEventListener("resize", this.resize);
+    document.addEventListener("visibilitychange", this.visibilityChanged);
+    this.element.addEventListener("webglcontextlost", this.contextLost);
     container.append(this.element);
     this.resize();
-    this.frame = requestAnimationFrame(this.render);
-    // CustomizationView mounts its host after constructing the renderer.
-    // Re-measure on the next frame so the canvas is not left at 1x1.
     requestAnimationFrame(this.resize);
+    this.frame = requestAnimationFrame(this.render);
   }
 
   setSelection(selection: PlayerLoadoutSelection) {
+    if (this.failed) return;
     Object.assign(this.playerState, {
       boatDefinitionId: selection.boatDefinitionId,
       weaponDefinitionId: selection.weaponDefinitionId,
@@ -168,21 +333,148 @@ export class CustomizationPreviewRenderer {
       selection.cosmeticProfile,
       selection.sailCosmeticProfile,
     );
-    this.setPreviewSail(this.previewSail);
+  }
+
+  updateConfiguration(configuration: PreviewConfiguration) {
+    if (this.failed) return;
+    if (configuration.seaState && configuration.seaState !== this.seaState) {
+      this.seaState = configuration.seaState;
+      this.targetOceanConfig = this.makeOceanConfig(this.seaState);
+    }
+    if (configuration.windPreset)
+      this.windDefinition = this.makeWindDefinition(configuration.windPreset);
+  }
+
+  setPreviewSail(state: SailState) {
+    this.sailRuntime.targetState = state;
+  }
+
+  startPreviewSail() {
+    this.sailingDemo = true;
+    this.setPreviewSail("FULL");
+  }
+
+  stopPreviewSail() {
+    this.sailingDemo = false;
+    this.boat.velocityX = 0;
+    this.boat.velocityZ = 0;
+    this.setPreviewSail("FURLED");
+  }
+
+  resetPosition() {
+    this.boat.x = 0;
+    this.boat.z = 0;
+    this.boat.velocityX = 0;
+    this.boat.velocityZ = 0;
+    this.boat.yaw = 0;
   }
 
   resetCamera() {
     this.angle = 0.65;
     this.elevation = 0.55;
-    this.distance = 10;
+    this.distance = Math.min(
+      this.config.camera.maximumDistance,
+      Math.max(
+        this.config.camera.minimumDistance,
+        Math.max(
+          this.config.camera.defaultDistance,
+          this.menuFraming
+            ? this.config.camera.maximumDistance
+            : this.config.camera.defaultDistance,
+        ),
+      ),
+    );
     this.inactive = 0;
   }
 
   firePreview() {
-    this.player.fire();
+    if (!this.failed) this.player.fire();
+  }
+
+  setReducedMotion(value: boolean) {
+    this.reducedMotion = value;
+  }
+
+  private makeOceanConfig(seaState: string) {
+    const state = this.publicConfig?.ocean.seaStates[seaState] ??
+      this.publicConfig?.ocean.seaStates.normal ?? {
+        turbulence: 0.45,
+        amplitudeMultiplier: 1,
+        speedMultiplier: 1,
+      };
+    return createOceanConfig(
+      this.config.oceanSeed,
+      state.turbulence,
+      this.publicConfig?.ocean.physics,
+      state.amplitudeMultiplier,
+      state.speedMultiplier,
+    );
+  }
+
+  private makeWindDefinition(presetId: string): WindSimulationDefinition {
+    const wind = this.publicConfig?.wind;
+    const preset = wind?.presets[presetId] ?? wind?.presets[wind.preset];
+    return {
+      enabled: wind?.enabled ?? FALLBACK_WIND.enabled,
+      preset: preset ?? FALLBACK_WIND.preset,
+      seed: wind?.seed ?? FALLBACK_WIND.seed,
+      baseDirectionDeg:
+        wind?.baseDirectionDeg ?? FALLBACK_WIND.baseDirectionDeg,
+      directionMode: wind?.directionMode ?? FALLBACK_WIND.directionMode,
+    };
+  }
+
+  private get sailing(): SailingDefinition {
+    return this.publicConfig?.sailing ?? FALLBACK_SAILING;
+  }
+
+  private createEffects() {
+    const effects = this.config.effects;
+    this.foam = new Mesh(
+      new RingGeometry(0.72, 1.05, 24),
+      new MeshBasicMaterial({
+        color: 0xd8f4e6,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      }),
+    );
+    this.foam.rotation.x = -Math.PI / 2;
+    this.wake = new Mesh(
+      new PlaneGeometry(2.4, 0.6),
+      new MeshBasicMaterial({
+        color: 0xb9e5e6,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+      }),
+    );
+    this.wake.rotation.x = -Math.PI / 2;
+    this.wake.position.z = -1.25;
+    const sprayGeometry = new SphereGeometry(0.08, 6, 4);
+    for (
+      let index = 0;
+      index < Math.min(effects.maximumParticles, 32);
+      index++
+    ) {
+      const particle = new Mesh(
+        sprayGeometry,
+        new MeshBasicMaterial({
+          color: 0xb9e5e6,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false,
+        }),
+      );
+      particle.visible = false;
+      this.spray.push(particle);
+    }
+    this.effects.add(this.foam, this.wake, ...this.spray);
+    this.scene.add(this.effects);
   }
 
   private resize = () => {
+    if (!this.renderer || this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(width, height, false);
@@ -199,16 +491,6 @@ export class CustomizationPreviewRenderer {
   };
 
   private pointerMove = (event: PointerEvent) => {
-    const bounds = this.element.getBoundingClientRect();
-    const aimYaw = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2.2;
-    const aimPitch = Math.max(
-      0.08,
-      Math.min(
-        1.05,
-        0.42 + (0.5 - (event.clientY - bounds.top) / bounds.height) * 0.8,
-      ),
-    );
-    this.player.setPreviewAim(aimYaw, aimPitch);
     if (this.pointerId !== event.pointerId) return;
     this.angle -= (event.clientX - this.previousX) * 0.008;
     this.elevation = Math.max(
@@ -227,68 +509,257 @@ export class CustomizationPreviewRenderer {
   private wheel = (event: WheelEvent) => {
     event.preventDefault();
     this.distance = Math.max(
-      6,
-      Math.min(17, this.distance + Math.sign(event.deltaY) * 0.7),
+      this.config.camera.minimumDistance,
+      Math.min(
+        this.config.camera.maximumDistance,
+        this.distance + Math.sign(event.deltaY) * 0.7,
+      ),
     );
     this.inactive = 0;
   };
 
-  private keydown = (event: KeyboardEvent) => {
-    if (event.key.toLowerCase() === "q")
-      this.setPreviewSail(this.previewSail === "FULL" ? "HALF" : "FURLED");
-    if (event.key.toLowerCase() === "e")
-      this.setPreviewSail(this.previewSail === "FURLED" ? "HALF" : "FULL");
+  private visibilityChanged = () => {
+    if (!document.hidden && !this.disposed && !this.frame)
+      this.frame = requestAnimationFrame(this.render);
   };
 
-  private setPreviewSail(state: SailState) {
-    this.previewSail = state;
-    this.playerState.sailState = state;
-    this.playerState.targetSailState = state;
-    this.playerState.sailDeployment =
-      state === "FURLED" ? 0 : state === "HALF" ? 0.5 : 1;
-    this.player.setState(this.playerState);
-  }
+  private contextLost = (event: Event) => {
+    event.preventDefault();
+    this.element.dispatchEvent(new Event("preview-failed", { bubbles: true }));
+  };
 
   private render = (now: number) => {
-    const time = now * 0.001;
-    this.inactive += 1 / 60;
+    this.frame = 0;
+    if (this.disposed || !this.renderer) return;
+    const elapsed = this.lastFrame ? (now - this.lastFrame) / 1000 : 1 / 60;
+    const frameRate = document.hidden
+      ? this.config.performance.hiddenTabFps
+      : this.reducedMotion
+        ? this.config.performance.reducedMotionFps
+        : this.config.performance.normalFps;
+    if (this.lastFrame && elapsed < 1 / frameRate) {
+      this.frame = requestAnimationFrame(this.render);
+      return;
+    }
+    this.lastFrame = now;
+    const dt = Math.min(0.1, Math.max(0, elapsed));
+    this.simulationTime += dt;
+    this.step(dt);
+    this.inactive += dt;
     if (this.inactive > 1.5 && this.pointerId === undefined)
       this.angle += 0.0018;
-    this.camera.position.set(
-      Math.sin(this.angle) * this.distance,
-      2.2 + Math.sin(this.elevation) * this.distance * 0.42,
-      Math.cos(this.angle) * this.distance,
+    const target = this.cameraTarget;
+    target.x = damp(
+      target.x,
+      this.menuFraming ? 0 : this.boat.x,
+      this.config.camera.followResponse,
+      dt,
     );
-    this.camera.lookAt(new Vector3(0, 0.85, 0));
-    this.player.root.rotation.x = Math.sin(time * 0.9) * 0.035;
-    this.player.root.rotation.z = Math.cos(time * 0.7) * 0.045;
-    this.player.setWind({
-      directionX: 0.65,
-      directionZ: 0.76,
-      speed: 7,
-      gustMultiplier: 1.05 + Math.sin(time * 0.8) * 0.12,
-      simulationTime: time,
-    });
-    this.player.step(1 / 60);
-    this.ocean.update(time);
+    target.y = damp(
+      target.y,
+      this.visualY +
+        this.config.camera.targetHeight +
+        (this.menuFraming ? 0.8 : 0) +
+        this.visualPitch * this.config.camera.waveInfluence,
+      this.config.camera.followResponse,
+      dt,
+    );
+    target.z = damp(
+      target.z,
+      this.menuFraming ? 0 : this.boat.z,
+      this.config.camera.followResponse,
+      dt,
+    );
+    const viewTarget = this.renderTarget;
+    viewTarget.set(target.x + (this.menuFraming ? 2.6 : 0), target.y, target.z);
+    this.camera.position.set(
+      viewTarget.x + Math.sin(this.angle) * this.distance,
+      viewTarget.y + Math.sin(this.elevation) * this.distance * 0.42,
+      viewTarget.z + Math.cos(this.angle) * this.distance,
+    );
+    this.camera.lookAt(viewTarget);
     this.renderer.render(this.scene, this.camera);
     this.frame = requestAnimationFrame(this.render);
   };
 
+  private step(dt: number) {
+    const blend =
+      1 -
+      Math.exp(
+        -dt / Math.max(0.001, this.config.transitions.seaStateBlendSeconds),
+      );
+    this.oceanConfig = blendOceanConfig(
+      this.oceanConfig,
+      this.targetOceanConfig,
+      blend,
+    );
+    this.ocean.setConfig(this.oceanConfig);
+    const windTarget = calculateWindState(
+      this.windDefinition,
+      this.simulationTime,
+    );
+    this.wind = blendWindState(
+      this.wind,
+      windTarget,
+      1 -
+        Math.exp(
+          -dt / Math.max(0.001, this.config.transitions.windBlendSeconds),
+        ),
+    );
+    this.boat = simulateBoat(
+      this.boat,
+      { throttle: this.sailingDemo ? 1 : 0, steering: 0 },
+      dt,
+      this.config.previewWorldSize,
+      this.oceanConfig,
+      this.simulationTime,
+      BOATS.BALANCED_SKIF,
+      {
+        rowing: this.publicConfig?.rowing ?? {
+          enabled: true,
+          staminaEnabled: false,
+          forwardForce: 8,
+          reverseForce: 4,
+          maximumForwardSpeed: 15,
+          maximumReverseSpeed: 6,
+          forceFalloffStartSpeed: 8,
+          forceAtMaximumSpeed: 0.25,
+          steeringAssistance: 0,
+          animationRate: 1,
+        },
+        sailing: this.sailing,
+        wind: this.wind,
+        boat: BOATS.BALANCED_SKIF.sailing,
+        runtime: this.sailRuntime,
+      },
+    );
+    this.sailRuntime = {
+      ...this.sailRuntime,
+      currentState: this.boat.sailState ?? this.sailRuntime.currentState,
+      deployment: this.boat.sailDeployment ?? this.sailRuntime.deployment,
+    };
+    if (this.config.boat.anchoredMode) {
+      const returnSpring =
+        this.config.boat.returnSpring * (this.menuFraming ? 2.4 : 1);
+      this.boat.x = damp(this.boat.x, 0, returnSpring, dt);
+      this.boat.z = damp(this.boat.z, 0, returnSpring, dt);
+      const distance = Math.hypot(this.boat.x, this.boat.z);
+      const maximumDrift = this.menuFraming
+        ? Math.min(0.8, this.config.boat.maximumDriftDistance)
+        : this.config.boat.maximumDriftDistance;
+      if (distance > maximumDrift) {
+        const scale = maximumDrift / distance;
+        this.boat.x *= scale;
+        this.boat.z *= scale;
+      }
+    }
+    const hull = sampleHullBuoyancy(
+      this.boat.x,
+      this.boat.y,
+      this.boat.z,
+      this.boat.yaw,
+      this.simulationTime,
+      this.oceanConfig,
+      BOATS.BALANCED_SKIF.handling.buoyancy.samplePoints,
+      BOATS.BALANCED_SKIF.handling.buoyancy.buoyancySpring,
+      (this.config.boat.maximumPitchDegrees * Math.PI) / 180,
+      (this.config.boat.maximumRollDegrees * Math.PI) / 180,
+    );
+    this.visualY = damp(
+      this.visualY,
+      this.boat.y,
+      this.config.boat.verticalResponse,
+      dt,
+    );
+    this.visualPitch = damp(
+      this.visualPitch,
+      Math.max(
+        -(this.config.boat.maximumPitchDegrees * Math.PI) / 180,
+        Math.min(
+          (this.config.boat.maximumPitchDegrees * Math.PI) / 180,
+          this.boat.pitch,
+        ),
+      ),
+      this.config.boat.angularResponse,
+      dt,
+    );
+    this.visualRoll = damp(
+      this.visualRoll,
+      Math.max(
+        -(this.config.boat.maximumRollDegrees * Math.PI) / 180,
+        Math.min(
+          (this.config.boat.maximumRollDegrees * Math.PI) / 180,
+          this.boat.roll,
+        ),
+      ),
+      this.config.boat.angularResponse,
+      dt,
+    );
+    Object.assign(this.playerState, {
+      x: this.boat.x,
+      y: this.visualY,
+      z: this.boat.z,
+      pitch: this.visualPitch,
+      rotationY: this.boat.yaw,
+      roll: this.visualRoll,
+      sailState: this.sailRuntime.currentState,
+      targetSailState: this.sailRuntime.targetState,
+      sailDeployment: this.sailRuntime.deployment,
+    });
+    this.player.setState(this.playerState);
+    this.player.setWind(this.wind);
+    this.player.step(dt);
+    this.updateEffects(hull.foamIntensity, dt);
+  }
+
+  private updateEffects(foamIntensity: number, dt: number) {
+    const speed = Math.hypot(this.boat.velocityX, this.boat.velocityZ);
+    this.foam.position.set(this.boat.x, this.boat.y - 0.52, this.boat.z);
+    this.foam.scale.setScalar(0.75 + foamIntensity * 0.4 + speed * 0.02);
+    (this.foam.material as MeshBasicMaterial).opacity = this.config.effects.foam
+      ? 0.12 + foamIntensity * 0.28
+      : 0;
+    this.wake.position.set(this.boat.x, this.boat.y - 0.5, this.boat.z - 1.2);
+    this.wake.scale.set(0.6 + speed * 0.07, 0.8 + speed * 0.05, 1);
+    (this.wake.material as MeshBasicMaterial).opacity = this.config.effects.wake
+      ? Math.min(0.34, speed * 0.025)
+      : 0;
+    const active = this.config.effects.spray
+      ? Math.min(this.spray.length, Math.floor(speed * 2.2))
+      : 0;
+    for (const [index, particle] of this.spray.entries()) {
+      particle.visible = index < active;
+      if (!particle.visible) continue;
+      const side = index % 2 ? 1 : -1;
+      const phase = this.simulationTime * (2.4 + index * 0.13) + index;
+      particle.position.set(
+        this.boat.x + side * (0.5 + (index % 3) * 0.14),
+        this.boat.y + 0.05 + Math.abs(Math.sin(phase)) * 0.42,
+        this.boat.z + 1.35 - (index % 4) * 0.3,
+      );
+      particle.scale.setScalar(0.55 + Math.abs(Math.sin(phase)) * 0.7);
+    }
+    void dt;
+  }
+
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     cancelAnimationFrame(this.frame);
     window.removeEventListener("resize", this.resize);
+    document.removeEventListener("visibilitychange", this.visibilityChanged);
+    this.element.removeEventListener("webglcontextlost", this.contextLost);
     this.element.removeEventListener("pointerdown", this.pointerDown);
     this.element.removeEventListener("pointermove", this.pointerMove);
     this.element.removeEventListener("pointerup", this.pointerUp);
     this.element.removeEventListener("pointercancel", this.pointerUp);
     this.element.removeEventListener("wheel", this.wheel);
-    window.removeEventListener("keydown", this.keydown);
-    this.player.dispose();
-    this.ocean.dispose();
-    disposeObject(this.scene);
-    this.assets.dispose();
-    this.renderer.dispose();
+    if (!this.failed) {
+      this.player.dispose();
+      this.ocean.dispose();
+      disposeObject(this.scene);
+      this.renderer?.dispose();
+    }
     this.element.remove();
   }
 }

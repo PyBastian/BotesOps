@@ -164,6 +164,60 @@ const qualitySchema = z
   })
   .strict();
 
+const menuPreviewSchema = z
+  .object({
+    enabled: z.boolean(),
+    render_scale: z.number().positive(),
+    maximum_pixel_ratio: z.number().positive(),
+    ocean_resolution: z.number().int().positive(),
+    preview_world_size: z.number().positive(),
+    ocean_seed: z.number().int(),
+    boat: z
+      .object({
+        anchored_mode: z.boolean(),
+        maximum_drift_distance: z.number().nonnegative(),
+        return_spring: z.number().nonnegative(),
+        vertical_response: z.number().nonnegative(),
+        angular_response: z.number().nonnegative(),
+        maximum_pitch_degrees: z.number().nonnegative(),
+        maximum_roll_degrees: z.number().nonnegative(),
+      })
+      .strict(),
+    camera: z
+      .object({
+        minimum_distance: z.number().positive(),
+        maximum_distance: z.number().positive(),
+        default_distance: z.number().positive(),
+        target_height: finite,
+        follow_response: z.number().nonnegative(),
+        wave_influence: z.number().min(0).max(1),
+      })
+      .strict(),
+    transitions: z
+      .object({
+        sea_state_blend_seconds: z.number().nonnegative(),
+        wind_blend_seconds: z.number().nonnegative(),
+        sail_blend_seconds: z.number().nonnegative(),
+      })
+      .strict(),
+    effects: z
+      .object({
+        foam: z.boolean(),
+        spray: z.boolean(),
+        wake: z.boolean(),
+        maximum_particles: z.number().int().nonnegative(),
+      })
+      .strict(),
+    performance: z
+      .object({
+        hidden_tab_fps: z.number().positive(),
+        reduced_motion_fps: z.number().positive(),
+        normal_fps: z.number().positive(),
+      })
+      .strict(),
+  })
+  .strict();
+
 const configSchemaBase = z
   .object({
     config_version: z.number().int().positive(),
@@ -301,6 +355,7 @@ const configSchemaBase = z
           .strict(),
       })
       .strict(),
+    menu_preview: menuPreviewSchema,
     islands: z
       .object({
         coverage: nonNegative,
@@ -1935,6 +1990,48 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
         shallowColor: config.ocean.visual.shallow_color,
         horizonColor: config.ocean.visual.horizon_color,
         targetGeometrySegments: config.ocean.visual.target_geometry_segments,
+      },
+    },
+    menuPreview: {
+      enabled: config.menu_preview.enabled,
+      renderScale: config.menu_preview.render_scale,
+      maximumPixelRatio: config.menu_preview.maximum_pixel_ratio,
+      oceanResolution: config.menu_preview.ocean_resolution,
+      previewWorldSize: config.menu_preview.preview_world_size,
+      oceanSeed: config.menu_preview.ocean_seed,
+      boat: {
+        anchoredMode: config.menu_preview.boat.anchored_mode,
+        maximumDriftDistance: config.menu_preview.boat.maximum_drift_distance,
+        returnSpring: config.menu_preview.boat.return_spring,
+        verticalResponse: config.menu_preview.boat.vertical_response,
+        angularResponse: config.menu_preview.boat.angular_response,
+        maximumPitchDegrees: config.menu_preview.boat.maximum_pitch_degrees,
+        maximumRollDegrees: config.menu_preview.boat.maximum_roll_degrees,
+      },
+      camera: {
+        minimumDistance: config.menu_preview.camera.minimum_distance,
+        maximumDistance: config.menu_preview.camera.maximum_distance,
+        defaultDistance: config.menu_preview.camera.default_distance,
+        targetHeight: config.menu_preview.camera.target_height,
+        followResponse: config.menu_preview.camera.follow_response,
+        waveInfluence: config.menu_preview.camera.wave_influence,
+      },
+      transitions: {
+        seaStateBlendSeconds:
+          config.menu_preview.transitions.sea_state_blend_seconds,
+        windBlendSeconds: config.menu_preview.transitions.wind_blend_seconds,
+        sailBlendSeconds: config.menu_preview.transitions.sail_blend_seconds,
+      },
+      effects: {
+        foam: config.menu_preview.effects.foam,
+        spray: config.menu_preview.effects.spray,
+        wake: config.menu_preview.effects.wake,
+        maximumParticles: config.menu_preview.effects.maximum_particles,
+      },
+      performance: {
+        hiddenTabFps: config.menu_preview.performance.hidden_tab_fps,
+        reducedMotionFps: config.menu_preview.performance.reduced_motion_fps,
+        normalFps: config.menu_preview.performance.normal_fps,
       },
     },
     wind: toRuntimeWindDefinition(config),

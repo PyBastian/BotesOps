@@ -63,6 +63,30 @@ export class OceanRenderer {
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.frustumCulled = false;
   }
+  setConfig(config: OceanConfig) {
+    const waves = config.components.slice(0, 6);
+    const padded = Array.from(
+      { length: 6 },
+      (_, index) =>
+        waves[index] ?? {
+          directionX: 1,
+          directionZ: 0,
+          amplitude: 0,
+          wavelength: 1,
+          speed: 0,
+          phase: 0,
+        },
+    );
+    this.material.uniforms.uTurbulence!.value = config.turbulence;
+    this.material.uniforms.uCount!.value = waves.length;
+    this.material.uniforms.uDir!.value = padded.map(
+      (wave) => new Vector2(wave.directionX, wave.directionZ),
+    );
+    this.material.uniforms.uAmp!.value = padded.map((wave) => wave.amplitude);
+    this.material.uniforms.uWave!.value = padded.map((wave) => wave.wavelength);
+    this.material.uniforms.uSpeed!.value = padded.map((wave) => wave.speed);
+    this.material.uniforms.uPhase!.value = padded.map((wave) => wave.phase);
+  }
   update(time: number) {
     this.material.uniforms.uTime!.value = time;
   }

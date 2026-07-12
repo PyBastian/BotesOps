@@ -6,14 +6,20 @@ Selected runtime assets are copied into `assets/processed/` by `pnpm assets:prep
 
 ## Verified sources
 
-| Pack             | Official source                                                                | License | Runtime use             |
-| ---------------- | ------------------------------------------------------------------------------ | ------- | ----------------------- |
-| Watercraft Kit   | [kenney.nl/assets/watercraft-kit](https://kenney.nl/assets/watercraft-kit)     | CC0     | `boat-speed-a.glb`      |
-| Pirate Kit       | [kenney.nl/assets/pirate-kit](https://kenney.nl/assets/pirate-kit)             | CC0     | island decoration props |
-| UI Audio         | [kenney.nl/assets/ui-audio](https://kenney.nl/assets/ui-audio)                 | CC0     | UI feedback             |
-| Interface Sounds | [kenney.nl/assets/interface-sounds](https://kenney.nl/assets/interface-sounds) | CC0     | connection feedback     |
-| Impact Sounds    | [kenney.nl/assets/impact-sounds](https://kenney.nl/assets/impact-sounds)       | CC0     | impact feedback         |
+| Pack             | Official source                                                                | License | Runtime use                                                          |
+| ---------------- | ------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------- |
+| Watercraft Kit   | [kenney.nl/assets/watercraft-kit](https://kenney.nl/assets/watercraft-kit)     | CC0     | retained source asset; procedural wooden boat is the runtime default |
+| Pirate Kit       | [kenney.nl/assets/pirate-kit](https://kenney.nl/assets/pirate-kit)             | CC0     | island decoration props                                              |
+| UI Audio         | [kenney.nl/assets/ui-audio](https://kenney.nl/assets/ui-audio)                 | CC0     | UI feedback                                                          |
+| Interface Sounds | [kenney.nl/assets/interface-sounds](https://kenney.nl/assets/interface-sounds) | CC0     | connection feedback                                                  |
+| Impact Sounds    | [kenney.nl/assets/impact-sounds](https://kenney.nl/assets/impact-sounds)       | CC0     | impact feedback                                                      |
 
 UI panels and input glyphs remain CSS-native in this pass so the responsive interface does not depend on a large sprite sheet. The UI Pack and Input Prompts archives are inventoried for future selection but are not copied into the production bundle.
 
 The menu sea, ship silhouette, moon, fortress, fog, maritime-chart minimap, compass ornamentation, damage mist, figurehead, lanterns, and HUD instruments are original procedural canvas, Three.js primitive, or CSS work created in this repository. They introduce no additional third-party asset or attribution requirement.
+
+The official Kenney Watercraft Kit and Pirate Kit pages were reviewed for the
+boat and maritime props; both publish their assets under CC0. No unverified
+texture mirror or runtime hotlink was added. Boat wood grain, deck wear, and
+sail cloth use local procedural textures so the game has a safe visual fallback
+when optional assets are unavailable.

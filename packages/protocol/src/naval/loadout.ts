@@ -38,14 +38,14 @@ export interface WeaponFinishDefinition extends PresetColor {
 }
 
 export const HULL_COLORS: PresetColor[] = [
-  { id: "OCEAN_BLUE", displayName: "Ocean Blue", value: 0x1677b8 },
-  { id: "DEEP_RED", displayName: "Deep Red", value: 0xb9474e },
-  { id: "FOREST_GREEN", displayName: "Forest Green", value: 0x3e805f },
-  { id: "WARM_YELLOW", displayName: "Warm Yellow", value: 0xd9a447 },
-  { id: "GRAPHITE", displayName: "Graphite", value: 0x334657 },
-  { id: "IVORY", displayName: "Ivory", value: 0xe7dfc6 },
-  { id: "PURPLE", displayName: "Purple", value: 0x765da8 },
-  { id: "ORANGE", displayName: "Orange", value: 0xd56c38 },
+  { id: "OCEAN_BLUE", displayName: "Walnut", value: 0x5b3826 },
+  { id: "DEEP_RED", displayName: "Mahogany", value: 0x6c3025 },
+  { id: "FOREST_GREEN", displayName: "Dark Oak", value: 0x3b412d },
+  { id: "WARM_YELLOW", displayName: "Honey Oak", value: 0x8c663b },
+  { id: "GRAPHITE", displayName: "Charred Oak", value: 0x28221e },
+  { id: "IVORY", displayName: "Weathered Oak", value: 0x9b7650 },
+  { id: "PURPLE", displayName: "Royal Walnut", value: 0x4e3030 },
+  { id: "ORANGE", displayName: "Redwood", value: 0x8a4a2b },
 ];
 export const SECONDARY_COLORS: PresetColor[] = [
   { id: "WHITE", displayName: "White", value: 0xf5f2e9 },

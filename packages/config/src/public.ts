@@ -9,6 +9,48 @@ export interface PublicOptionDefinition {
   displayName: string;
 }
 
+export interface MenuPreviewConfig {
+  enabled: boolean;
+  renderScale: number;
+  maximumPixelRatio: number;
+  oceanResolution: number;
+  previewWorldSize: number;
+  oceanSeed: number;
+  boat: {
+    anchoredMode: boolean;
+    maximumDriftDistance: number;
+    returnSpring: number;
+    verticalResponse: number;
+    angularResponse: number;
+    maximumPitchDegrees: number;
+    maximumRollDegrees: number;
+  };
+  camera: {
+    minimumDistance: number;
+    maximumDistance: number;
+    defaultDistance: number;
+    targetHeight: number;
+    followResponse: number;
+    waveInfluence: number;
+  };
+  transitions: {
+    seaStateBlendSeconds: number;
+    windBlendSeconds: number;
+    sailBlendSeconds: number;
+  };
+  effects: {
+    foam: boolean;
+    spray: boolean;
+    wake: boolean;
+    maximumParticles: number;
+  };
+  performance: {
+    hiddenTabFps: number;
+    reducedMotionFps: number;
+    normalFps: number;
+  };
+}
+
 import type {
   RuntimeAmmunitionDefinition,
   RuntimeBoatDefinition,
@@ -69,6 +111,7 @@ export interface PublicGameConfig {
       targetGeometrySegments: number;
     };
   };
+  menuPreview: MenuPreviewConfig;
   wind: RuntimeWindDefinition;
   sailing: RuntimeSailingDefinition;
   rowing: RuntimeRowingDefinition;

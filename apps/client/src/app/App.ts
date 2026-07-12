@@ -6,7 +6,6 @@ import type {
   WorldState,
 } from "@game/protocol";
 import { validateRoomCode } from "@game/protocol";
-import { CustomizationView } from "../ui/CustomizationView";
 import { LobbyView } from "../ui/LobbyView";
 import { RoomStagingView } from "../ui/RoomStagingView";
 import { NetworkClient } from "../network/NetworkClient";
@@ -34,7 +33,6 @@ export class App {
   private connection = new RoomConnection(this.network);
   private reconnect = new ReconnectionManager();
   private lobby?: LobbyView;
-  private workshop?: CustomizationView;
   private staging?: RoomStagingView;
   private session?: GameSession;
   private busy = false;
@@ -69,10 +67,8 @@ export class App {
   private showLobby(message?: string) {
     this.lobby?.dispose();
     this.session?.dispose();
-    this.workshop?.dispose();
     this.staging?.dispose();
     this.session = undefined;
-    this.workshop = undefined;
     this.staging = undefined;
     this.lobby = undefined;
     this.root.replaceChildren();
@@ -84,35 +80,15 @@ export class App {
       code.ok ? code.value : "",
       this.profile.displayName,
       (name, settings) =>
-        this.showCustomization({ action: "CREATE", name, settings }),
+        this.launchSavedLoadout({ action: "CREATE", name, settings }),
       (name, room) =>
-        this.showCustomization({ action: "JOIN", name, code: room }),
+        this.launchSavedLoadout({ action: "JOIN", name, code: room }),
       this.publicConfig,
       this.profile,
       () => savePlayerProfile(this.profile),
     );
     this.root.append(this.lobby.element);
     if (message) this.lobby.showError(message);
-  }
-
-  private showCustomization(request: RoomRequest) {
-    this.lobby?.dispose();
-    this.lobby = undefined;
-    this.root.replaceChildren();
-    this.state = { type: "CUSTOMIZATION" };
-    this.profile.displayName = request.name;
-    this.workshop = new CustomizationView(
-      this.profile,
-      (loadout) => {
-        this.profile.loadout = loadout;
-        this.profile.displayName = request.name;
-        savePlayerProfile(this.profile);
-        void this.connect(request, loadout);
-      },
-      () => this.showLobby(),
-      this.publicConfig,
-    );
-    this.root.append(this.workshop.element);
   }
 
   private async connect(request: RoomRequest, loadout: PlayerLoadoutSelection) {
@@ -143,6 +119,12 @@ export class App {
     }
   }
 
+  private launchSavedLoadout(request: RoomRequest) {
+    this.profile.displayName = request.name;
+    savePlayerProfile(this.profile);
+    void this.connect(request, structuredClone(this.profile.loadout));
+  }
+
   private async showStaging(
     room: Room<WorldState>,
     name: string,
@@ -152,7 +134,6 @@ export class App {
       await new Promise<void>((resolve) =>
         room.onStateChange.once(() => resolve()),
       );
-    this.workshop?.dispose();
     this.root.replaceChildren();
     this.state = { type: "ROOM_STAGING", roomCode: room.roomId };
     this.staging = new RoomStagingView(

@@ -140,6 +140,10 @@ ocean:
       turbulence: 0.70
       amplitude_multiplier: 1.55
       speed_multiplier: 1.30
+    chaotic:
+      turbulence: 0.85
+      amplitude_multiplier: 1.8
+      speed_multiplier: 1.45
     storm:
       turbulence: 1.0
       amplitude_multiplier: 2.1
@@ -494,6 +498,42 @@ rendering:
         crest_foam: true,
       }
 
+menu_preview:
+  enabled: true
+  render_scale: 0.85
+  maximum_pixel_ratio: 1.5
+  ocean_resolution: 72
+  preview_world_size: 90
+  ocean_seed: 7319
+  boat:
+    anchored_mode: true
+    maximum_drift_distance: 3
+    return_spring: 0.45
+    vertical_response: 3.5
+    angular_response: 2.6
+    maximum_pitch_degrees: 24
+    maximum_roll_degrees: 32
+  camera:
+    minimum_distance: 5
+    maximum_distance: 12
+    default_distance: 7.5
+    target_height: 1.1
+    follow_response: 3
+    wave_influence: 0.12
+  transitions:
+    sea_state_blend_seconds: 1.4
+    wind_blend_seconds: 1.2
+    sail_blend_seconds: 0.8
+  effects:
+    foam: true
+    spray: true
+    wake: true
+    maximum_particles: 32
+  performance:
+    hidden_tab_fps: 2
+    reduced_motion_fps: 20
+    normal_fps: 60
+
 audio:
   enabled: true
   master_volume: 1
@@ -566,14 +606,14 @@ customization:
   default_emblem_id: ANCHOR
   default_weapon_finish_id: DARK_IRON
   hull_colors:
-    - { id: OCEAN_BLUE, display_name: Ocean Blue, value: 1478584 }
-    - { id: DEEP_RED, display_name: Deep Red, value: 12144462 }
-    - { id: FOREST_GREEN, display_name: Forest Green, value: 4098143 }
-    - { id: WARM_YELLOW, display_name: Warm Yellow, value: 14263367 }
-    - { id: GRAPHITE, display_name: Graphite, value: 3367511 }
-    - { id: IVORY, display_name: Ivory, value: 15130566 }
-    - { id: PURPLE, display_name: Purple, value: 7759272 }
-    - { id: ORANGE, display_name: Orange, value: 14053432 }
+    - { id: OCEAN_BLUE, display_name: Walnut, value: 5978150 }
+    - { id: DEEP_RED, display_name: Mahogany, value: 7090213 }
+    - { id: FOREST_GREEN, display_name: Dark Oak, value: 3883309 }
+    - { id: WARM_YELLOW, display_name: Honey Oak, value: 9201211 }
+    - { id: GRAPHITE, display_name: Charred Oak, value: 2630174 }
+    - { id: IVORY, display_name: Weathered Oak, value: 10188368 }
+    - { id: PURPLE, display_name: Royal Walnut, value: 5124144 }
+    - { id: ORANGE, display_name: Redwood, value: 9062955 }
   secondary_colors:
     - { id: WHITE, display_name: White, value: 16118505 }
     - { id: BLACK, display_name: Black, value: 1516333 }

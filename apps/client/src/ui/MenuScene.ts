@@ -1,6 +1,19 @@
+import {
+  DEFAULT_PLAYER_LOADOUT,
+  type SailState,
+  type PlayerLoadoutSelection,
+} from "@game/protocol";
+import type { PublicGameConfig } from "@game/config/public";
+import {
+  CustomizationPreviewRenderer,
+  type PreviewConfiguration,
+} from "../rendering/CustomizationPreviewRenderer";
+
 export class MenuScene {
-  readonly element = document.createElement("canvas");
-  private readonly context = this.element.getContext("2d");
+  readonly element = document.createElement("div");
+  private readonly fallback = document.createElement("canvas");
+  private readonly context = this.fallback.getContext("2d");
+  private readonly preview?: CustomizationPreviewRenderer;
   private readonly reducedMotion = matchMedia(
     "(prefers-reduced-motion: reduce)",
   );
@@ -11,12 +24,31 @@ export class MenuScene {
 
   constructor(
     private readonly host: HTMLElement,
+    selection: PlayerLoadoutSelection = DEFAULT_PLAYER_LOADOUT,
+    publicConfig?: PublicGameConfig,
     private forceReducedMotion = false,
   ) {
     this.element.className = "menu-scene";
     this.element.setAttribute("aria-hidden", "true");
+    this.fallback.className = "menu-scene-fallback";
+    this.element.append(this.fallback);
+    try {
+      this.preview = new CustomizationPreviewRenderer(
+        this.element,
+        selection,
+        publicConfig,
+        forceReducedMotion,
+        { menu: true },
+      );
+      this.fallback.hidden = !this.preview.failed;
+      if (!this.preview.failed) this.fallback.remove();
+      this.element.addEventListener("preview-failed", this.previewFailed);
+    } catch (error) {
+      this.fallback.hidden = false;
+      if (import.meta.env.DEV) console.warn("Menu preview fallback", error);
+    }
     host.prepend(this.element);
-    this.resizeObserver.observe(host);
+    this.resizeObserver.observe(this.element);
     document.addEventListener("visibilitychange", this.visibilityChanged);
     this.reducedMotion.addEventListener("change", this.motionChanged);
     this.resize();
@@ -24,6 +56,8 @@ export class MenuScene {
   }
 
   dispose() {
+    this.preview?.dispose();
+    this.element.removeEventListener("preview-failed", this.previewFailed);
     this.stop();
     this.resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", this.visibilityChanged);
@@ -33,17 +67,52 @@ export class MenuScene {
 
   setReducedMotion(value: boolean) {
     this.forceReducedMotion = value;
+    this.preview?.setReducedMotion(value);
     this.start();
   }
 
+  updateConfiguration(configuration: PreviewConfiguration) {
+    this.preview?.updateConfiguration(configuration);
+  }
+
+  updateLoadout(selection: PlayerLoadoutSelection) {
+    this.preview?.setSelection(selection);
+  }
+
+  setPreviewSail(state: SailState) {
+    this.preview?.setPreviewSail(state);
+  }
+
+  startPreviewSail() {
+    this.preview?.startPreviewSail();
+  }
+
+  stopPreviewSail() {
+    this.preview?.stopPreviewSail();
+  }
+
+  resetPreviewCamera() {
+    this.preview?.resetCamera();
+  }
+
+  resetPreviewPosition() {
+    this.preview?.resetPosition();
+  }
+
+  private previewFailed = () => {
+    if (!this.fallback.isConnected) this.element.prepend(this.fallback);
+    this.fallback.hidden = false;
+    this.resize();
+  };
+
   private resize() {
     const ratio = Math.min(devicePixelRatio, 1.5);
-    this.width = Math.max(1, this.host.clientWidth);
-    this.height = Math.max(1, this.host.clientHeight);
-    this.element.width = Math.round(this.width * ratio);
-    this.element.height = Math.round(this.height * ratio);
-    this.element.style.width = `${this.width}px`;
-    this.element.style.height = `${this.height}px`;
+    this.width = Math.max(1, this.element.clientWidth);
+    this.height = Math.max(1, this.element.clientHeight);
+    this.fallback.width = Math.round(this.width * ratio);
+    this.fallback.height = Math.round(this.height * ratio);
+    this.fallback.style.width = `${this.width}px`;
+    this.fallback.style.height = `${this.height}px`;
     this.context?.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.draw(performance.now());
   }

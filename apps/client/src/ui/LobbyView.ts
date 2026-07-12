@@ -7,11 +7,13 @@ import {
 import type { PublicGameConfig } from "@game/config/public";
 import { AudioManager } from "../assets/AudioManager";
 import type { LocalPlayerProfile } from "../profile/PlayerProfile";
+import { WorkshopPanel } from "./CustomizationView";
 import { MenuScene } from "./MenuScene";
 const FALLBACK_PRESETS = {
   calm: 0.15,
   normal: 0.45,
   rough: 0.7,
+  chaotic: 0.85,
   storm: 1,
 } as const;
 export class LobbyView {
@@ -26,19 +28,28 @@ export class LobbyView {
   private mapSize = document.createElement("input");
   private audio = new AudioManager();
   private scene: MenuScene;
+  private workshop: WorkshopPanel;
   constructor(
     initialCode: string,
     initialName: string,
     create: (name: string, settings: NavalRoomSettings) => void,
     join: (name: string, code: string) => void,
-    private readonly publicConfig?: PublicGameConfig,
-    private readonly profile?: LocalPlayerProfile,
+    private readonly publicConfig: PublicGameConfig | undefined,
+    private readonly profile: LocalPlayerProfile,
     private readonly profileChanged?: () => void,
   ) {
     this.element.className = "lobby";
     this.scene = new MenuScene(
       this.element,
+      profile?.loadout,
+      publicConfig,
       profile?.accessibilitySettings.reducedMotion,
+    );
+    this.workshop = new WorkshopPanel(
+      profile,
+      this.scene,
+      publicConfig,
+      profileChanged,
     );
     if (profile) {
       this.audio.setMasterVolume(
@@ -91,7 +102,6 @@ export class LobbyView {
     this.preset.value = publicConfig?.ocean.seaStates.normal
       ? "normal"
       : (Object.keys(presets)[0] ?? "normal");
-    this.preset.setAttribute("aria-label", "Sea conditions");
     const winds = publicConfig?.wind.presets ?? {
       normal: { minimumSpeed: 4, maximumSpeed: 8 },
     };
@@ -103,7 +113,6 @@ export class LobbyView {
     }
     this.windPreset.value =
       publicConfig?.wind.preset ?? Object.keys(winds)[0] ?? "normal";
-    this.windPreset.setAttribute("aria-label", "Wind preset");
     this.mapSize.type = "number";
     this.mapSize.min = String(publicConfig?.map.minimumSize ?? 120);
     this.mapSize.max = String(publicConfig?.map.maximumSize ?? 600);
@@ -114,7 +123,6 @@ export class LobbyView {
     this.mapSize.className = "compact-input";
     this.name.className = "wide-input";
     this.code.className = "room-input";
-    this.preset.className = "wide-input";
     this.createButton.textContent = "Create Private Arena";
     this.joinButton.textContent = "Join Arena";
     this.createButton.className = "primary-action";
@@ -170,15 +178,32 @@ export class LobbyView {
     publicServers.textContent = "Coming later · no public rooms yet";
     const settings = document.createElement("div");
     settings.className = "lobby-settings";
-    settings.append(this.preset, this.windPreset, this.mapSize);
+    settings.append(
+      this.presetField(
+        "Sea conditions",
+        Object.entries(presets).map(([id, value]) => ({
+          id,
+          label: `${id[0]!.toUpperCase()}${id.slice(1)} · ${Math.round(value.turbulence * 100)}%`,
+        })),
+        this.preset,
+        (id) => this.scene.updateConfiguration({ seaState: id }),
+      ),
+      this.presetField(
+        "Wind",
+        Object.entries(winds).map(([id, value]) => ({
+          id,
+          label: `${id[0]!.toUpperCase()}${id.slice(1)} · ${value.minimumSpeed.toFixed(0)}–${value.maximumSpeed.toFixed(0)}`,
+        })),
+        this.windPreset,
+        (id) => this.scene.updateConfiguration({ windPreset: id }),
+      ),
+      this.mapSize,
+    );
     const divider = document.createElement("div");
     divider.className = "lobby-divider";
     const menuActions = document.createElement("nav");
     menuActions.className = "menu-actions";
     menuActions.setAttribute("aria-label", "Main menu");
-    const play = button("Play", () => this.name.focus());
-    play.className = "primary-action menu-play";
-    const workshop = button("Captain’s Workshop", createArena);
     const howTo = button("How to Play", () => howDialog.showModal());
     const settingsButton = button("Settings", () => settingsDialog.showModal());
     const credits = button("Credits & Licenses", () =>
@@ -193,7 +218,7 @@ export class LobbyView {
       "Tidefire uses selected CC0 assets from Kenney’s Watercraft, Pirate, UI Audio, Interface Sounds, and Impact Sounds packs. Runtime provenance and modifications are documented in THIRD_PARTY_ASSETS.md.",
     );
     const settingsDialog = this.settingsDialog();
-    menuActions.append(play, workshop, howTo, settingsButton, credits);
+    menuActions.append(howTo, settingsButton, credits);
     card.append(
       eyebrow,
       title,
@@ -213,7 +238,32 @@ export class LobbyView {
       this.error,
       controls,
     );
-    this.element.append(card, howDialog, settingsDialog, creditsDialog);
+    card.classList.add("menu-play-card");
+    this.workshop.element.classList.add("menu-workshop-card");
+    this.workshop.element.hidden = true;
+    const tabs = document.createElement("nav");
+    tabs.className = "menu-tabs";
+    tabs.setAttribute("aria-label", "Captain menu");
+    const playTab = button("Play", () => showTab("play"));
+    const workshopTab = button("Captain’s Workshop", () => showTab("workshop"));
+    playTab.className = "menu-tab selected";
+    workshopTab.className = "menu-tab";
+    tabs.append(playTab, workshopTab);
+    const content = document.createElement("div");
+    content.className = "menu-tab-content";
+    content.append(card, this.workshop.element);
+    const panel = document.createElement("aside");
+    panel.className = "menu-panel";
+    panel.append(tabs, content);
+    const showTab = (tab: "play" | "workshop") => {
+      const playVisible = tab === "play";
+      card.hidden = !playVisible;
+      this.workshop.element.hidden = playVisible;
+      playTab.classList.toggle("selected", playVisible);
+      workshopTab.classList.toggle("selected", !playVisible);
+      (playVisible ? playTab : workshopTab).focus({ preventScroll: true });
+    };
+    this.element.append(panel, howDialog, settingsDialog, creditsDialog);
   }
   setConnecting(value: boolean) {
     this.createButton.disabled = value;
@@ -227,8 +277,44 @@ export class LobbyView {
 
   dispose() {
     this.scene.dispose();
+    this.workshop.dispose();
     this.audio.dispose();
     this.element.remove();
+  }
+
+  private presetField(
+    label: string,
+    options: Array<{ id: string; label: string }>,
+    select: HTMLSelectElement,
+    onChange: (id: string) => void,
+  ) {
+    const field = document.createElement("div");
+    field.className = "lobby-preset-field";
+    const caption = document.createElement("span");
+    caption.className = "form-label";
+    caption.textContent = label;
+    const choices = document.createElement("div");
+    choices.className = "lobby-preset-choices";
+    for (const option of options) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.className = "lobby-preset-button";
+      choice.textContent = option.label;
+      choice.setAttribute("aria-pressed", String(select.value === option.id));
+      choice.onclick = () => {
+        select.value = option.id;
+        choices.querySelectorAll("button").forEach((item) => {
+          const selected = item === choice;
+          item.classList.toggle("selected", selected);
+          item.setAttribute("aria-pressed", String(selected));
+        });
+        onChange(option.id);
+      };
+      if (select.value === option.id) choice.classList.add("selected");
+      choices.append(choice);
+    }
+    field.append(caption, choices);
+    return field;
   }
 
   private infoDialog(title: string, copy: string) {

@@ -196,12 +196,6 @@ export class WorldRenderer {
 
     this.initialAssetsReady = Promise.all([
       this.assets
-        .loadModel("boat-speed-a")
-        .then((model) => this.entities.setBoatTemplate(model))
-        .catch((error) => {
-          if (import.meta.env.DEV) console.warn(error);
-        }),
-      this.assets
         .loadModel("cannon")
         .then((model) => this.entities.setCannonTemplate(model))
         .catch((error) => {

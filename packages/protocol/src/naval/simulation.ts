@@ -1,5 +1,6 @@
 import { BOAT_LENGTH, BOAT_WIDTH } from "../constants.js";
 import { sampleOceanSurface, type OceanConfig } from "../ocean/waves.js";
+import { sampleHullBuoyancy } from "./buoyancy.js";
 import {
   BOATS,
   BASIC_CANNON,
@@ -254,56 +255,19 @@ export function simulateBoat(
   velocityX += wave.horizontalVelocityX * waveDrift * dt;
   velocityZ += wave.horizontalVelocityZ * waveDrift * dt;
 
-  let buoyancyForce = 0;
-  let submergedSamples = 0;
-  const heights = { front: 0, rear: 0, left: 0, right: 0 };
-  let frontCount = 0,
-    rearCount = 0,
-    leftCount = 0,
-    rightCount = 0;
-  for (const point of h.buoyancy.samplePoints) {
-    const sampleX =
-      state.x + Math.sin(state.yaw) * point.z + Math.cos(state.yaw) * point.x;
-    const sampleZ =
-      state.z + Math.cos(state.yaw) * point.z - Math.sin(state.yaw) * point.x;
-    const sample = sampleOceanSurface(sampleX, sampleZ, time, ocean);
-    const depth = sample.height - (state.y + point.y);
-    if (depth > 0) {
-      submergedSamples++;
-      buoyancyForce += depth * point.strength * h.buoyancy.buoyancySpring;
-    }
-    if (point.z > 0) {
-      heights.front += sample.height;
-      frontCount++;
-    } else {
-      heights.rear += sample.height;
-      rearCount++;
-    }
-    if (point.x > 0) {
-      heights.right += sample.height;
-      rightCount++;
-    } else {
-      heights.left += sample.height;
-      leftCount++;
-    }
-  }
-  const average = (value: number, count: number) => value / Math.max(1, count);
-  const pitchTarget = Math.max(
-    -h.buoyancy.maximumPitch,
-    Math.min(
-      h.buoyancy.maximumPitch,
-      (average(heights.rear, rearCount) - average(heights.front, frontCount)) *
-        0.42,
-    ),
+  const hull = sampleHullBuoyancy(
+    state.x,
+    state.y,
+    state.z,
+    state.yaw,
+    time,
+    ocean,
+    h.buoyancy.samplePoints,
+    h.buoyancy.buoyancySpring,
+    h.buoyancy.maximumPitch,
+    h.buoyancy.maximumRoll,
   );
-  const rollTarget = Math.max(
-    -h.buoyancy.maximumRoll,
-    Math.min(
-      h.buoyancy.maximumRoll,
-      (average(heights.right, rightCount) - average(heights.left, leftCount)) *
-        0.5,
-    ),
-  );
+  const { buoyancyForce, submergedSamples, pitchTarget, rollTarget } = hull;
   let pitchVelocity =
       state.pitchVelocity +
       (pitchTarget - state.pitch) * h.buoyancy.rotationalSpring * dt -

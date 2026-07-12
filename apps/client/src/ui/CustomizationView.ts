@@ -14,23 +14,22 @@ import {
   SECONDARY_COLORS,
   TRIM_COLORS,
   WEAPON_FINISHES,
+  type PlayerLoadoutSelection,
   type PresetColor,
   type PresetOption,
   type WeaponFinishDefinition,
-  type PlayerLoadoutSelection,
 } from "@game/protocol";
 import type { PublicGameConfig } from "@game/config/public";
 import type { LocalPlayerProfile } from "../profile/PlayerProfile";
-import { CustomizationPreviewRenderer } from "../rendering/CustomizationPreviewRenderer";
+import { MenuScene } from "./MenuScene";
 
-export class CustomizationView {
+export class WorkshopPanel {
   readonly element = document.createElement("section");
   private selection: PlayerLoadoutSelection;
   private readonly controls = document.createElement("div");
-  private readonly previewHost = document.createElement("div");
   private readonly stats = document.createElement("div");
-  private readonly preview: CustomizationPreviewRenderer;
   private readonly selects = new Map<string, HTMLSelectElement>();
+  private readonly choiceGroups = new Map<string, HTMLElement>();
   private readonly hullColors: PresetColor[];
   private readonly secondaryColors: PresetColor[];
   private readonly trimColors: PresetColor[];
@@ -43,10 +42,10 @@ export class CustomizationView {
   private readonly ropeColors: PresetColor[];
 
   constructor(
-    profile: LocalPlayerProfile,
-    continueWith: (selection: PlayerLoadoutSelection) => void,
-    back: () => void,
+    private readonly profile: LocalPlayerProfile,
+    private readonly scene: MenuScene,
     publicConfig?: PublicGameConfig,
+    private readonly profileChanged?: () => void,
   ) {
     this.hullColors = publicConfig?.customization.hullColors ?? HULL_COLORS;
     this.secondaryColors =
@@ -63,29 +62,46 @@ export class CustomizationView {
     this.sailEmblems = publicConfig?.customization.sailEmblems ?? SAIL_EMBLEMS;
     this.ropeColors = publicConfig?.customization.ropeColors ?? ROPE_COLORS;
     this.selection = sanitizePlayerLoadout(profile.loadout).loadout;
-    this.element.className = "workshop-shell";
-    const header = document.createElement("header");
-    header.className = "workshop-header";
-    header.innerHTML =
-      '<div><span class="eyebrow">Tidefire · outfitting dock</span><h1>Boat Workshop</h1><p>Make your mark before you take the helm.</p></div>';
-    const backButton = button("Back to lobby", back);
-    backButton.className = "quiet-action";
-    header.append(backButton);
-    this.previewHost.className = "workshop-preview";
-    this.preview = new CustomizationPreviewRenderer(
-      this.previewHost,
-      this.selection,
-    );
-    const previewTools = document.createElement("div");
-    previewTools.className = "preview-tools";
-    const resetCamera = button("Reset camera", () =>
-      this.preview.resetCamera(),
-    );
-    const fire = button("Test fire", () => this.preview.firePreview());
-    previewTools.append(resetCamera, fire);
-    this.previewHost.append(previewTools);
+    profile.loadout = structuredClone(this.selection);
+    this.element.className = "menu-workshop";
+    this.build(publicConfig);
+  }
+
+  dispose() {
+    this.element.replaceChildren();
+    this.selects.clear();
+    this.choiceGroups.clear();
+  }
+
+  private build(publicConfig?: PublicGameConfig) {
+    const heading = document.createElement("div");
+    heading.className = "menu-panel-heading";
+    heading.innerHTML =
+      '<span class="eyebrow">Captain’s Workshop</span><p>Shape the vessel without leaving the tide.</p>';
+    this.element.append(heading);
 
     this.controls.className = "workshop-controls";
+    this.controls.append(sectionLabel("Hull & deck"));
+    this.addChoices("hullColorId", "Wood finish", this.hullColors, true);
+    this.addChoices(
+      "secondaryColorId",
+      "Deck finish",
+      this.secondaryColors,
+      true,
+    );
+    this.addChoices("trimColorId", "Metal trim", this.trimColors, true);
+    this.addChoices("hullPatternId", "Hull pattern", this.hullPatterns);
+    this.addChoices("emblemId", "Hull emblem", this.emblems);
+
+    this.controls.append(sectionLabel("Sail & rigging"));
+    if (publicConfig?.features.sailCustomization !== false) {
+      this.addChoices("sailColorId", "Sail fabric", this.sailColors, true);
+      this.addChoices("sailPatternId", "Sail pattern", this.sailPatterns);
+      this.addChoices("sailEmblemId", "Flag / emblem", this.sailEmblems);
+      this.addChoices("ropeColorId", "Rope", this.ropeColors, true);
+    }
+    this.controls.append(sectionLabel("Sail deployment"), this.sailControls());
+
     this.controls.append(sectionLabel("Loadout"));
     this.addSelect(
       "boatDefinitionId",
@@ -114,45 +130,79 @@ export class CustomizationView {
         "Standard",
       ),
     );
-    this.controls.append(sectionLabel("Appearance"));
-    this.addSelect("hullColorId", "Hull paint", this.hullColors);
-    this.addSelect("secondaryColorId", "Secondary paint", this.secondaryColors);
-    this.addSelect("trimColorId", "Trim", this.trimColors);
-    this.addSelect("hullPatternId", "Pattern", this.hullPatterns);
-    this.addSelect("emblemId", "Emblem", this.emblems);
-    this.addSelect("weaponFinishId", "Weapon finish", this.weaponFinishes);
-    if (publicConfig?.features.sailCustomization !== false) {
-      this.controls.append(sectionLabel("Sailcloth"));
-      this.addSelect("sailColorId", "Sail color", this.sailColors);
-      this.addSelect("sailPatternId", "Sail pattern", this.sailPatterns);
-      this.addSelect("sailEmblemId", "Sail emblem", this.sailEmblems);
-      this.addSelect("ropeColorId", "Rope color", this.ropeColors);
-    }
     this.controls.append(sectionLabel("Readout"), this.stats);
     this.updateStats();
+
     const actions = document.createElement("div");
     actions.className = "workshop-actions";
-    const reset = button("Reset appearance", () =>
+    const reset = button("Reset defaults", () =>
       this.setSelection(structuredClone(DEFAULT_PLAYER_LOADOUT)),
     );
     const randomize = button("Randomize", () => this.randomize());
-    const continueButton = button("Continue to room", () =>
-      continueWith(structuredClone(this.selection)),
-    );
     reset.className = "quiet-action";
     randomize.className = "quiet-action";
-    continueButton.className = "primary-action continue-action";
-    actions.append(reset, randomize, continueButton);
+    actions.append(reset, randomize);
     this.controls.append(actions);
-    const body = document.createElement("div");
-    body.className = "workshop-body";
-    body.append(this.previewHost, this.controls);
-    this.element.append(header, body);
+    this.element.append(this.controls);
   }
 
-  dispose() {
-    this.preview.dispose();
-    this.element.remove();
+  private sailControls() {
+    const wrapper = document.createElement("div");
+    wrapper.className = "sail-state-controls";
+    for (const [label, state] of [
+      ["Furled", "FURLED"],
+      ["Half Sail", "HALF"],
+      ["Full Sail", "FULL"],
+    ] as const) {
+      const control = button(label, () => this.scene.setPreviewSail(state));
+      control.className = "preset-button";
+      wrapper.append(control);
+    }
+    const preview = button("Preview sail", () => this.scene.startPreviewSail());
+    preview.className = "quiet-action preset-button";
+    wrapper.append(preview);
+    return wrapper;
+  }
+
+  private addChoices(
+    key: string,
+    label: string,
+    options: Array<{ id: string; displayName: string; value?: number }>,
+    colors = false,
+  ) {
+    const field = document.createElement("fieldset");
+    field.className = "preset-field";
+    const legend = document.createElement("legend");
+    legend.textContent = label;
+    field.append(legend);
+    const choices = document.createElement("div");
+    choices.className = "preset-choices";
+    this.choiceGroups.set(key, choices);
+    for (const option of options) {
+      const control = button(option.displayName, () => {
+        this.setValue(key, option.id);
+        choices
+          .querySelectorAll("button")
+          .forEach((item) =>
+            item.classList.toggle("selected", item === control),
+          );
+      });
+      control.className = "preset-button";
+      control.dataset.value = option.id;
+      control.setAttribute(
+        "aria-pressed",
+        String(this.valueFor(key) === option.id),
+      );
+      if (colors && option.value !== undefined)
+        control.style.setProperty(
+          "--swatch",
+          `#${option.value.toString(16).padStart(6, "0")}`,
+        );
+      if (this.valueFor(key) === option.id) control.classList.add("selected");
+      choices.append(control);
+    }
+    field.append(choices);
+    this.controls.append(field);
   }
 
   private addSelect(
@@ -173,9 +223,7 @@ export class CustomizationView {
       select.append(item);
     }
     select.value = this.valueFor(key);
-    select.onchange = () => {
-      this.setValue(key, select.value);
-    };
+    select.onchange = () => this.setValue(key, select.value);
     wrapper.append(caption, select);
     this.controls.append(wrapper);
     this.selects.set(key, select);
@@ -230,15 +278,32 @@ export class CustomizationView {
           | "weaponDefinitionId"
           | "ammunitionDefinitionId"
       ] = value;
-    this.preview.setSelection(this.selection);
+    this.profile.loadout = structuredClone(this.selection);
+    this.scene.updateLoadout(this.selection);
+    this.profileChanged?.();
     this.updateStats();
+    this.refreshChoices();
   }
 
   private setSelection(selection: PlayerLoadoutSelection) {
-    this.selection = selection;
+    this.selection = sanitizePlayerLoadout(selection).loadout;
+    this.profile.loadout = structuredClone(this.selection);
     for (const [key, select] of this.selects) select.value = this.valueFor(key);
-    this.preview.setSelection(this.selection);
+    this.scene.updateLoadout(this.selection);
+    this.profileChanged?.();
     this.updateStats();
+    this.refreshChoices();
+  }
+
+  private refreshChoices() {
+    for (const [key, choices] of this.choiceGroups) {
+      const selected = this.valueFor(key);
+      choices.querySelectorAll<HTMLButtonElement>("button").forEach((item) => {
+        const isSelected = item.dataset.value === selected;
+        item.classList.toggle("selected", isSelected);
+        item.setAttribute("aria-pressed", String(isSelected));
+      });
+    }
   }
 
   private randomize() {
@@ -253,7 +318,6 @@ export class CustomizationView {
         trimColorId: pick(this.trimColors),
         hullPatternId: pick(this.hullPatterns),
         emblemId: pick(this.emblems),
-        weaponFinishId: pick(this.weaponFinishes),
       },
       sailCosmeticProfile: {
         ...this.selection.sailCosmeticProfile,
@@ -314,9 +378,11 @@ function definitionOptions(
   const options = Object.entries(definitions).map(([id, definition]) => ({
     id,
     displayName:
-      typeof definition.display_name === "string"
-        ? definition.display_name
-        : id,
+      typeof definition.displayName === "string"
+        ? definition.displayName
+        : typeof definition.display_name === "string"
+          ? definition.display_name
+          : id,
   }));
   return options.length
     ? options

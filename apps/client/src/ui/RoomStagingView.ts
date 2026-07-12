@@ -31,7 +31,11 @@ export class RoomStagingView {
     header.append(back);
     const previewHost = document.createElement("div");
     previewHost.className = "staging-preview";
-    this.preview = new CustomizationPreviewRenderer(previewHost, loadout);
+    this.preview = new CustomizationPreviewRenderer(
+      previewHost,
+      loadout,
+      undefined,
+    );
     const panel = document.createElement("aside");
     panel.className = "staging-panel";
     const summary = document.createElement("div");

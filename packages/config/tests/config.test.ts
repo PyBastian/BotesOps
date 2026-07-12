@@ -136,6 +136,7 @@ describe("central configuration", () => {
     expect(JSON.stringify(one.config)).not.toContain("security");
     expect(JSON.stringify(one.config)).not.toContain("testing");
     expect(one.config.boats.definitions.BALANCED_SKIF).toBeDefined();
+    expect(one.config.menuPreview.oceanResolution).toBe(72);
   });
 
   it("keeps the runtime schema available for complete-file validation", () => {

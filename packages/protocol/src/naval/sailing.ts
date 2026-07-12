@@ -8,6 +8,25 @@ export interface WindState {
   simulationTime: number;
 }
 
+export function blendWindState(
+  from: WindState,
+  to: WindState,
+  amount: number,
+): WindState {
+  const t = Math.min(1, Math.max(0, amount));
+  const x = from.directionX + (to.directionX - from.directionX) * t;
+  const z = from.directionZ + (to.directionZ - from.directionZ) * t;
+  const length = Math.hypot(x, z) || 1;
+  return {
+    directionX: x / length,
+    directionZ: z / length,
+    speed: from.speed + (to.speed - from.speed) * t,
+    gustMultiplier:
+      from.gustMultiplier + (to.gustMultiplier - from.gustMultiplier) * t,
+    simulationTime: to.simulationTime,
+  };
+}
+
 export interface WindPresetDefinition {
   baseSpeed: number;
   minimumSpeed: number;
