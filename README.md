@@ -8,7 +8,7 @@ A server-authoritative naval PvP vertical slice. Captains create configurable pr
 Keyboard / Pointer
         │
         ▼
-   InputManager
+   BoatInputManager
         │
         ├──────────────► Local Prediction
         │                       │
@@ -63,6 +63,8 @@ Use two tabs to check create/join, simultaneous visibility, navigation, firing, 
 Controls: W/S throttle and reverse; A/D or arrows steer; Q/E change sail state; the visible mouse cursor aims independently; hold/release primary click charges/fires; hold secondary click for precision zoom; 1 selects standard ammunition; 2 selects explosive ammunition; wheel adjusts camera distance. The tactical chart controls change zoom, orientation, centering, and expanded view.
 
 This first deployment deliberately supports one Colyseus process, in-memory ephemeral rooms, and no persistence. Multiple processes or hosts require shared Presence/matchmaking such as Redis. Clients are untrusted: the server validates names, protocol version, payload shape, finite coordinates, sequences, queue bounds, world bounds, message rate, room capacity, and ping cooldown. Every session-owned listener, frame, timer, network callback, mesh, material, and canvas has an explicit teardown path.
+
+For the gameplay startup flow and black-screen troubleshooting, see [`docs/architecture.md`](docs/architecture.md) and [`docs/debugging.md`](docs/debugging.md).
 
 ## Current limitations and roadmap
 

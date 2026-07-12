@@ -12,6 +12,7 @@ import { NetworkClient } from "../network/NetworkClient";
 import { RoomConnection } from "../network/RoomConnection";
 import { ReconnectionManager } from "../network/ReconnectionManager";
 import { GameSession } from "../game/GameSession";
+import { GameErrorView } from "../ui/GameErrorView";
 import {
   loadPlayerProfile,
   savePlayerProfile,
@@ -38,6 +39,7 @@ export class App {
   private busy = false;
   private profile: LocalPlayerProfile = loadPlayerProfile();
   private publicConfig?: PublicGameConfig;
+  private readonly roomLifecycle = new WeakSet<Room<WorldState>>();
 
   constructor(private root: HTMLElement) {}
 
@@ -46,7 +48,10 @@ export class App {
       this.publicConfig = (await loadPublicConfig()).config;
     } catch (error) {
       if (import.meta.env.DEV)
-        console.warn("Using client fallback configuration", error);
+        console.warn(
+          "[BoatOps:Bootstrap] Using client fallback configuration",
+          error,
+        );
     }
     const saved = this.reconnect.load();
     if (saved) {
@@ -106,7 +111,8 @@ export class App {
           : await this.connection.join(request.code!, request.name, loadout);
       await this.showStaging(room, request.name, loadout);
     } catch (error) {
-      if (import.meta.env.DEV) console.error(error);
+      if (import.meta.env.DEV)
+        console.error("[BoatOps:Network] Arena connection failed", error);
       this.showLobby(
         friendly(
           error instanceof Error
@@ -148,28 +154,39 @@ export class App {
   }
 
   private async enter(room: Room<WorldState>, name: string) {
-    if (!room.state?.islands)
-      await new Promise<void>((resolve) =>
-        room.onStateChange.once(() => resolve()),
+    try {
+      if (!room.state?.islands)
+        await new Promise<void>((resolve) =>
+          room.onStateChange.once(() => resolve()),
+        );
+      this.staging?.dispose();
+      this.root.replaceChildren();
+      this.state = { type: "IN_ROOM", roomCode: room.roomId };
+      this.reconnect.save({
+        token: room.reconnectionToken,
+        roomCode: room.roomId,
+        displayName: name,
+      });
+      this.attachRoomLifecycle(room, name);
+      this.session = new GameSession(
+        room,
+        name,
+        this.root,
+        () => void this.leave(room),
+        this.publicConfig,
+        this.profile,
+        () => savePlayerProfile(this.profile),
+        (error) => this.showGameError(room, name, error),
       );
-    this.staging?.dispose();
-    this.root.replaceChildren();
-    this.state = { type: "IN_ROOM", roomCode: room.roomId };
-    this.reconnect.save({
-      token: room.reconnectionToken,
-      roomCode: room.roomId,
-      displayName: name,
-    });
-    this.session = new GameSession(
-      room,
-      name,
-      this.root,
-      () => void this.leave(room),
-      this.publicConfig,
-      this.profile,
-      () => savePlayerProfile(this.profile),
-    );
-    history.replaceState(null, "", `?room=${room.roomId}`);
+      history.replaceState(null, "", `?room=${room.roomId}`);
+    } catch (error) {
+      this.showGameError(room, name, error);
+    }
+  }
+
+  private attachRoomLifecycle(room: Room<WorldState>, name: string) {
+    if (this.roomLifecycle.has(room)) return;
+    this.roomLifecycle.add(room);
     room.onReconnect(() =>
       this.reconnect.save({
         token: room.reconnectionToken,
@@ -178,15 +195,41 @@ export class App {
       }),
     );
     room.onError((code, message) => {
-      if (import.meta.env.DEV) console.warn("Room error", code, message);
+      if (import.meta.env.DEV)
+        console.warn("[BoatOps:Network] Room error", code, message);
     });
     room.onLeave((code, reason) => {
-      if (import.meta.env.DEV) console.warn("Room left", code, reason);
-      if (this.state.type === "IN_ROOM" || this.state.type === "ROOM_STAGING") {
+      if (import.meta.env.DEV)
+        console.warn("[BoatOps:Network] Room left", code, reason);
+      if (
+        this.state.type === "IN_ROOM" ||
+        this.state.type === "ROOM_STAGING" ||
+        this.state.type === "ERROR"
+      ) {
         this.reconnect.clear();
         this.showLobby("Connection closed.");
       }
     });
+  }
+
+  private showGameError(room: Room<WorldState>, name: string, error: unknown) {
+    const details =
+      error instanceof Error ? (error.stack ?? error.message) : String(error);
+    console.error("[BoatOps:Scene] Gameplay startup failed", error);
+    this.session?.dispose();
+    this.session = undefined;
+    this.staging?.dispose();
+    this.staging = undefined;
+    this.root.replaceChildren();
+    this.root.className = "app-shell";
+    this.state = { type: "ERROR", message: "Gameplay renderer failed" };
+    const view = new GameErrorView(
+      "The ship is ready, but the gameplay scene could not start.",
+      details,
+      () => void this.enter(room, name),
+      () => void this.leave(room),
+    );
+    this.root.append(view.element);
   }
 
   private async leave(room?: Room<WorldState>) {

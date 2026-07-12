@@ -65,6 +65,7 @@ export class GameSession {
   private ambientAudioAccumulator = 0;
   private readonly reducedMotion: boolean;
   private readonly publicConfig?: PublicGameConfig;
+  private disposed = false;
   constructor(
     room: Room<WorldState>,
     name: string,
@@ -73,6 +74,7 @@ export class GameSession {
     publicConfig?: PublicGameConfig,
     profile?: LocalPlayerProfile,
     saveProfile: () => void = () => undefined,
+    onError: (error: unknown) => void = () => undefined,
   ) {
     this.room = room;
     this.publicConfig = publicConfig;
@@ -138,13 +140,27 @@ export class GameSession {
     this.disposers.push(() =>
       container.removeEventListener("pointerdown", unlockAudio),
     );
-    void this.renderer.initialAssetsReady.then(() => this.loading.finish());
+    void this.renderer.initialAssetsReady
+      .then(() => this.loading.finish())
+      .catch((error) => {
+        if (this.disposed) return;
+        console.error("[BoatOps:Assets] Required gameplay asset failed", error);
+        onError(error);
+      });
     this.attach();
     this.input.enabled = true;
-    this.loop = new GameLoop((dt) => this.update(dt));
+    this.loop = new GameLoop(
+      (dt) => this.update(dt),
+      (error) => {
+        console.error("[BoatOps:Loop] Gameplay frame failed", error);
+        onError(error);
+      },
+    );
     this.loop.start();
   }
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.input.enabled = false;
     this.weapon.cancel();
     this.loop.stop();

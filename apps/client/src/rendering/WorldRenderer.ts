@@ -67,6 +67,12 @@ import {
 interface ActiveEffect {
   mesh: Mesh;
   age: number;
+  duration: number;
+  velocityX: number;
+  velocityY: number;
+  velocityZ: number;
+  spin: number;
+  shape: "burst" | "ring" | "debris";
 }
 
 interface CloudInstance {
@@ -150,6 +156,7 @@ export class WorldRenderer {
   private readonly trajectoryPips: InstancedMesh;
   private readonly trajectoryEndpoint: Mesh;
   private readonly trajectoryMatrix = new Matrix4();
+  private readonly trajectoryPosition = new Vector3();
   private trajectoryPointCount = 0;
   private trajectoryAnimation = 0;
   private readonly state: WorldState;
@@ -165,6 +172,7 @@ export class WorldRenderer {
   private readonly causticsAllowed: boolean;
   private readonly maximumPixelRatio: number;
   private readonly shadowsAllowed: boolean;
+  private readonly resizeObserver = new ResizeObserver(() => this.resize());
   private disposed = false;
 
   constructor(
@@ -365,13 +373,17 @@ export class WorldRenderer {
           if (!this.disposed) this.entities.setCannonTemplate(model);
         })
         .catch((error) => {
-          if (import.meta.env.DEV) console.warn(error);
+          if (import.meta.env.DEV)
+            console.warn("[BoatOps:Assets] Cannon fallback", error);
         }),
     ]).then(() => {
-      void this.loadDecorations();
+      void this.loadDecorations().catch((error) => {
+        if (import.meta.env.DEV)
+          console.warn("[BoatOps:Assets] Optional decorations unavailable", error);
+      });
     });
 
-    window.addEventListener("resize", this.resize);
+    this.resizeObserver.observe(container);
     this.renderer.domElement.addEventListener("wheel", this.wheel, {
       passive: true,
     });
@@ -699,14 +711,22 @@ export class WorldRenderer {
 
   private buildEffectPool(count: number) {
     for (let i = 0; i < count; i++) {
+      const shape = i % 3 === 0 ? "ring" : i % 3 === 1 ? "debris" : "burst";
       const mesh = new Mesh(
-        new SphereGeometry(0.4, 10, 8),
+        shape === "ring"
+          ? new RingGeometry(0.32, 0.48, 20)
+          : shape === "debris"
+            ? new DodecahedronGeometry(0.16, 0)
+            : new SphereGeometry(0.4, 10, 8),
         new MeshBasicMaterial({
           color: 0xffffff,
           transparent: true,
           opacity: 0,
+          depthWrite: false,
+          side: DoubleSide,
         }),
       );
+      mesh.userData.effectShape = shape;
       mesh.visible = false;
       this.effectPool.push(mesh);
       this.scene.add(mesh);
@@ -719,9 +739,9 @@ export class WorldRenderer {
       this.assets.loadModel("island-palm"),
     ]);
     if (rock.status === "rejected" && import.meta.env.DEV)
-      console.warn(rock.reason);
+      console.warn("[BoatOps:Assets] Island rock unavailable", rock.reason);
     if (palm.status === "rejected" && import.meta.env.DEV)
-      console.warn(palm.reason);
+      console.warn("[BoatOps:Assets] Island palm unavailable", palm.reason);
     if (this.disposed) return;
     for (const island of this.terrainIslands) {
       const random = terrainRandom(island.vegetationSeed ^ 0x18aef);
@@ -775,10 +795,10 @@ export class WorldRenderer {
   }
 
   resize = () => {
-    this.renderer.setSize(
-      this.container.clientWidth,
-      this.container.clientHeight,
-    );
+    const width = Math.floor(this.container.clientWidth);
+    const height = Math.floor(this.container.clientHeight);
+    if (width <= 0 || height <= 0) return;
+    this.renderer.setSize(width, height);
     this.camera.resize();
   };
 
@@ -786,14 +806,54 @@ export class WorldRenderer {
 
   impact(x: number, y: number, z: number, color = 0xffffff) {
     if (!this.effectsEnabled) return;
-    const mesh = this.effectPool.find((item) => !item.visible);
-    if (!mesh) return;
-    mesh.position.set(x, y, z);
-    mesh.scale.setScalar(0.6);
-    mesh.visible = true;
-    (mesh.material as MeshBasicMaterial).color.setHex(color);
-    (mesh.material as MeshBasicMaterial).opacity = 1;
-    this.effects.push({ mesh, age: 0 });
+    const kind =
+      color === 0xb9f7ff
+        ? "water"
+        : color === 0x8b6846
+          ? "land"
+          : color === 0xff6b22
+            ? "explosion"
+            : "hit";
+    const shapes: ActiveEffect["shape"][] =
+      kind === "water"
+        ? ["ring", "burst", "burst"]
+        : kind === "land"
+          ? ["ring", "debris", "debris", "debris"]
+          : kind === "explosion"
+            ? ["ring", "burst", "burst", "debris", "debris"]
+            : ["burst", "debris"];
+    for (const [index, shape] of shapes.entries()) {
+      const mesh = this.effectPool.find(
+        (item) => !item.visible && item.userData.effectShape === shape,
+      );
+      if (!mesh) continue;
+      const angle = index * 2.399 + x * 0.17 + z * 0.11;
+      const outward = shape === "ring" ? 0 : 0.35 + index * 0.08;
+      mesh.position.set(
+        x + Math.cos(angle) * outward,
+        y + (shape === "ring" ? 0.05 : 0.18),
+        z + Math.sin(angle) * outward,
+      );
+      mesh.rotation.set(shape === "ring" ? -Math.PI / 2 : 0, angle, 0);
+      mesh.scale.setScalar(shape === "ring" ? 0.55 : 0.75);
+      mesh.visible = true;
+      (mesh.material as MeshBasicMaterial).color.setHex(color);
+      (mesh.material as MeshBasicMaterial).opacity = 1;
+      this.effects.push({
+        mesh,
+        age: 0,
+        duration: kind === "explosion" ? 1.2 : shape === "debris" ? 0.9 : 1,
+        velocityX: Math.cos(angle) * outward * (kind === "explosion" ? 5 : 2.6),
+        velocityY:
+          shape === "ring"
+            ? 0
+            : (kind === "water" ? 3.8 : kind === "explosion" ? 4.5 : 2.3) +
+              index * 0.3,
+        velocityZ: Math.sin(angle) * outward * (kind === "explosion" ? 5 : 2.6),
+        spin: 2.5 + index * 0.7,
+        shape,
+      });
+    }
   }
 
   updateAim(
@@ -934,9 +994,11 @@ export class WorldRenderer {
       const scale = 0.95 - progress * 0.48;
       this.trajectoryMatrix.makeScale(scale, scale, scale);
       this.trajectoryMatrix.setPosition(
-        this.trajectoryPositions[offset]!,
-        this.trajectoryPositions[offset + 1]!,
-        this.trajectoryPositions[offset + 2]!,
+        this.trajectoryPosition.set(
+          this.trajectoryPositions[offset]!,
+          this.trajectoryPositions[offset + 1]!,
+          this.trajectoryPositions[offset + 2]!,
+        ),
       );
       this.trajectoryPips.setMatrixAt(index, this.trajectoryMatrix);
     }
@@ -978,9 +1040,30 @@ export class WorldRenderer {
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const effect = this.effects[i]!;
       effect.age += dt;
-      effect.mesh.scale.setScalar(0.6 + effect.age * 5);
-      (effect.mesh.material as MeshBasicMaterial).opacity = 1 - effect.age;
-      if (effect.age >= 1) {
+      const progress = effect.age / effect.duration;
+      effect.mesh.position.x += effect.velocityX * dt;
+      effect.mesh.position.y += effect.velocityY * dt;
+      effect.mesh.position.z += effect.velocityZ * dt;
+      if (effect.shape === "ring") {
+        effect.mesh.scale.setScalar(0.55 + progress * 7);
+      } else if (effect.shape === "debris") {
+        effect.velocityY -= 7.5 * dt;
+        effect.mesh.rotation.x += effect.spin * dt;
+        effect.mesh.rotation.z += effect.spin * 0.73 * dt;
+        effect.mesh.scale.setScalar(Math.max(0.1, 0.9 - progress * 0.55));
+      } else {
+        effect.velocityY -= 3.2 * dt;
+        effect.mesh.scale.set(
+          0.65 + progress * 2.6,
+          0.65 + progress * 4.2,
+          0.65 + progress * 2.6,
+        );
+      }
+      (effect.mesh.material as MeshBasicMaterial).opacity = Math.max(
+        0,
+        1 - progress,
+      );
+      if (progress >= 1) {
         effect.mesh.visible = false;
         this.effects.splice(i, 1);
       }
@@ -1060,7 +1143,7 @@ export class WorldRenderer {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    window.removeEventListener("resize", this.resize);
+    this.resizeObserver.disconnect();
     this.renderer.domElement.removeEventListener("wheel", this.wheel);
     this.entities.dispose();
     this.aimCursor.geometry.dispose();

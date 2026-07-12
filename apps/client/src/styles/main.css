@@ -533,6 +533,51 @@ progress::-webkit-progress-value {
   transform: translate(-50%, -54%);
   pointer-events: none;
 }
+.game-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 0.75rem;
+  width: min(460px, calc(100% - 2rem));
+  padding: 1.5rem;
+  transform: translate(-50%, -50%);
+  border: 1px solid #9a7952aa;
+  border-radius: 0.75rem;
+  background: #07111cf5;
+  box-shadow: 0 24px 90px #000b, inset 0 1px #f6e7c21c;
+}
+.game-error h1,
+.game-error p {
+  margin: 0;
+}
+.game-error h1 {
+  color: #fff5e8;
+  font: 800 1.3rem/1.2 Georgia, serif;
+}
+.game-error strong {
+  color: var(--brass);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.game-error p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.game-error pre {
+  max-height: 10rem;
+  margin: 0;
+  overflow: auto;
+  color: #a7f3d0;
+  font: 0.7rem/1.4 ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+.game-error-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
 .debug {
   position: absolute;
   left: 0.75rem;
