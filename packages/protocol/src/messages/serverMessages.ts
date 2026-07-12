@@ -12,6 +12,7 @@ export interface LoadoutSanitizedMessage {
   loadout: import("../naval/loadout.js").PlayerLoadoutSelection;
 }
 export interface ShotAcceptedMessage {
+  ownerSessionId: string;
   clientShotSequence: number;
   serverProjectileId: string;
   originX: number;

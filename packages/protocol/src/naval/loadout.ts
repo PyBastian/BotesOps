@@ -1,17 +1,46 @@
 export interface BoatCosmeticProfile {
   hullColorId: string;
+  /** @deprecated Retained for older saved profiles. */
   secondaryColorId: string;
+  /** @deprecated Retained for older saved profiles. */
   trimColorId: string;
+  /** @deprecated Retained for older saved profiles. */
   hullPatternId: string;
+  /** @deprecated Retained for older saved profiles. */
   emblemId: string;
   weaponFinishId: string;
+  hullColor?: string;
+  deckColor?: string;
+  weaponColor?: string;
 }
+
+export type SailImageFit = "COVER" | "CONTAIN" | "STRETCH" | "CENTER_CROP";
+
+export interface CustomSailImageSettings {
+  assetId: string;
+  fit: SailImageFit;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  rotation: number;
+  mirrorX: boolean;
+  mirrorY: boolean;
+  opacity: number;
+  tint?: string;
+  preserveColors: boolean;
+}
+
+/** @deprecated Use CustomSailImageSettings. */
+export type CustomSailSettings = CustomSailImageSettings;
 
 export interface SailCosmeticProfile {
   sailColorId: string;
   sailPatternId: string;
   sailEmblemId: string;
   ropeColorId: string;
+  sailColor?: string;
+  ropeColor?: string;
+  customSail?: CustomSailImageSettings;
 }
 
 export interface PlayerLoadoutSelection {
@@ -243,6 +272,55 @@ const sailEmblemIds = new Set([
   "HARPOON",
 ]);
 const ropeColorIds = new Set(["NATURAL", "TARRED", "CRIMSON"]);
+const sailImageFits = new Set<SailImageFit>([
+  "COVER",
+  "CONTAIN",
+  "STRETCH",
+  "CENTER_CROP",
+]);
+
+export function sanitizeHexColor(value: unknown): string | undefined {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+    ? value.toLowerCase()
+    : undefined;
+}
+
+export function sanitizeSailAssetId(value: unknown): string | undefined {
+  return typeof value === "string" && /^[0-9a-f]{64}$/i.test(value)
+    ? value.toLowerCase()
+    : undefined;
+}
+
+const finiteOr = (value: unknown, fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? value : fallback;
+const clamp = (value: number, minimum: number, maximum: number) =>
+  Math.min(maximum, Math.max(minimum, value));
+
+export function sanitizeCustomSailSettings(
+  value: unknown,
+): CustomSailImageSettings | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const input = value as Record<string, unknown>;
+  const assetId = sanitizeSailAssetId(input.assetId);
+  if (!assetId) return;
+  const fit = sailImageFits.has(input.fit as SailImageFit)
+    ? (input.fit as SailImageFit)
+    : "COVER";
+  const tint = sanitizeHexColor(input.tint);
+  return {
+    assetId,
+    fit,
+    scale: clamp(finiteOr(input.scale, 1), 0.25, 4),
+    offsetX: clamp(finiteOr(input.offsetX, 0), -1, 1),
+    offsetY: clamp(finiteOr(input.offsetY, 0), -1, 1),
+    rotation: clamp(finiteOr(input.rotation, 0), -180, 180),
+    mirrorX: input.mirrorX === true,
+    mirrorY: input.mirrorY === true,
+    opacity: clamp(finiteOr(input.opacity, 1), 0, 1),
+    ...(tint ? { tint } : {}),
+    preserveColors: input.preserveColors !== false,
+  };
+}
 
 export function sanitizePlayerLoadout(
   value: unknown,
@@ -280,6 +358,12 @@ export function sanitizePlayerLoadout(
     typeof candidate === "string" && (!allowed || allowed.has(candidate))
       ? candidate
       : fallback;
+  const hullColor = sanitizeHexColor(cosmetic.hullColor);
+  const deckColor = sanitizeHexColor(cosmetic.deckColor);
+  const weaponColor = sanitizeHexColor(cosmetic.weaponColor);
+  const sailColor = sanitizeHexColor(sailCosmetic.sailColor);
+  const ropeColor = sanitizeHexColor(sailCosmetic.ropeColor);
+  const customSail = sanitizeCustomSailSettings(sailCosmetic.customSail);
   const loadout: PlayerLoadoutSelection = {
     boatDefinitionId: valid(
       input.boatDefinitionId,
@@ -327,6 +411,9 @@ export function sanitizePlayerLoadout(
         catalog.weaponFinishIds ?? finishIds,
         defaults.cosmeticProfile.weaponFinishId,
       ),
+      ...(hullColor ? { hullColor } : {}),
+      ...(deckColor ? { deckColor } : {}),
+      ...(weaponColor ? { weaponColor } : {}),
     },
     sailCosmeticProfile: {
       sailColorId: valid(
@@ -349,6 +436,9 @@ export function sanitizePlayerLoadout(
         catalog.ropeColorIds ?? ropeColorIds,
         defaults.sailCosmeticProfile.ropeColorId,
       ),
+      ...(sailColor ? { sailColor } : {}),
+      ...(ropeColor ? { ropeColor } : {}),
+      ...(customSail ? { customSail } : {}),
     },
   };
   return {

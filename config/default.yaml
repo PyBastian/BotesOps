@@ -9,6 +9,18 @@ game:
 environment:
   name: development
   production: false
+  boundary_coastline_width: 38
+  coastline_variation: 0.32
+  beach_width: 8
+  wet_sand_width: 2.5
+  shallow_water_width: 14
+  outer_land_height: 4
+  atmospheric_fade_distance: 260
+  island_height_scale: 0.32
+  island_slope: 0.35
+  terrain_noise: 0.55
+  vegetation_density: 0.32
+  rock_density: 0.18
 
 server:
   host: "0.0.0.0"
@@ -209,7 +221,40 @@ ocean:
     deep_color: "#031923"
     shallow_color: "#0e5b64"
     horizon_color: "#355d66"
+    absorption: 0.55
+    transparency: 0.42
+    fresnel_strength: 0.68
+    refraction_strength: 0.08
+    sun_reflection: 0.9
+    crest_foam: 0.55
+    shoreline_foam: 0.8
+    caustic_intensity: 0.65
+    seabed_depth: 12
+    seabed_shallow_color: "#b9c995"
+    seabed_deep_color: "#183b3c"
     target_geometry_segments: 128
+
+sky:
+  zenith_color: "#24759a"
+  horizon_color: "#9bc5c4"
+  sun_color: "#ffd6a1"
+  sun_elevation: 38
+  cloud_coverage: 0.38
+  cloud_speed: 0.8
+  cloud_scale: 1
+  cloud_shadow_strength: 0.24
+  storm_multiplier: 1.75
+
+boat_visual:
+  scale: 1
+  waterline_offset: -0.08
+  wake_strength: 1
+  spray_strength: 0.8
+  sail_billow: 0.32
+  sail_flutter: 0.12
+  sail_luff: 0.3
+  boom_limit_degrees: 55
+  cloth_subdivisions: 18
 
 islands:
   coverage: 0.10
@@ -537,7 +582,51 @@ menu_preview:
 audio:
   enabled: true
   master_volume: 1
+  effects_volume: 0.9
+  ui_volume: 0.8
   spatial_audio: true
+  pitch_variation: 0.06
+  volume_variation: 0.08
+  maximum_simultaneous_sounds: 32
+  spatial_attenuation: 0.045
+
+workshop:
+  enable_custom_colors: true
+  enable_custom_sail_upload: true
+  allowed_file_formats: [image/png, image/jpeg, image/webp]
+  maximum_source_bytes: 8388608
+  maximum_processed_bytes: 2097152
+  maximum_dimensions: 4096
+  output_dimensions: 512
+  thumbnail_dimensions: 128
+  available_fit_modes: [COVER, CONTAIN, STRETCH, CENTER_CROP]
+  recent_color_count: 8
+  enable_eyedropper: true
+
+upload_server:
+  upload_rate_limit: 4
+  upload_rate_window_seconds: 60
+  upload_count_limit: 12
+  asset_expiry_seconds: 1800
+  temporary_storage_cap_bytes: 67108864
+  maximum_concurrent_processing: 2
+  cleanup_interval_seconds: 30
+
+combat:
+  trajectory_segments: 48
+  trajectory_animation_speed: 1.2
+  charge_indicator_size: 1
+  charge_indicator_position: { x: 1.8, y: 1.55, z: 0 }
+  camera_kick: 0.18
+  shake_strength: 0.22
+  particle_counts:
+    muzzle: 18
+    water_impact: 30
+    land_impact: 24
+    boat_impact: 28
+    explosion: 44
+  trail_lifetime: 1.1
+  explosion_intensity: 1
 
 ui:
   theme: dark_fantasy_naval

@@ -116,6 +116,8 @@ const FALLBACK_WIND: WindSimulationDefinition = {
 export interface PreviewConfiguration {
   seaState?: string;
   windPreset?: string;
+  windDirection?: "HEADWIND" | "CROSSWIND" | "TAILWIND";
+  lightingPreset?: "DAY" | "SUNSET" | "MOONLIGHT";
 }
 
 export interface PreviewOptions {
@@ -164,6 +166,8 @@ export class CustomizationPreviewRenderer {
   private disposed = false;
   private reducedMotion = false;
   private sailingDemo = false;
+  private autoRotation = true;
+  private sun?: DirectionalLight;
   private cameraTarget = new Vector3();
   private renderTarget = new Vector3();
   private visualY = 0.5;
@@ -260,6 +264,7 @@ export class CustomizationPreviewRenderer {
     lanternLight.castShadow = true;
     lanternLight.shadow.mapSize.set(512, 512);
     this.scene.add(lanternLight);
+    this.sun = lanternLight;
     const moon = new Mesh(
       new SphereGeometry(1.65, 20, 12),
       new MeshBasicMaterial({ color: 0xd9dfd2 }),
@@ -292,7 +297,7 @@ export class CustomizationPreviewRenderer {
       targetSailState: "FULL",
       sailDeployment: 1,
     });
-    this.player = new PlayerEntity(this.playerState, false);
+    this.player = new PlayerEntity(this.playerState, false, publicConfig);
     this.player.setWind(this.wind);
     this.scene.add(this.player.root);
     this.createEffects();
@@ -343,6 +348,35 @@ export class CustomizationPreviewRenderer {
     }
     if (configuration.windPreset)
       this.windDefinition = this.makeWindDefinition(configuration.windPreset);
+    if (configuration.windDirection) {
+      this.windDefinition = {
+        ...this.windDefinition,
+        baseDirectionDeg:
+          configuration.windDirection === "HEADWIND"
+            ? 180
+            : configuration.windDirection === "CROSSWIND"
+              ? 90
+              : 0,
+        directionMode: "fixed",
+      };
+    }
+    if (configuration.lightingPreset) {
+      const presets = {
+        DAY: { background: 0x315868, light: 0xffe4b8, intensity: 2.4 },
+        SUNSET: { background: 0x3d2630, light: 0xff9b63, intensity: 2.15 },
+        MOONLIGHT: { background: 0x0a1a27, light: 0xb8d4e7, intensity: 1.45 },
+      } as const;
+      const preset = presets[configuration.lightingPreset];
+      this.scene.background = new Color(preset.background);
+      if (this.scene.fog) this.scene.fog.color.setHex(preset.background);
+      this.sun?.color.setHex(preset.light);
+      if (this.sun) this.sun.intensity = preset.intensity;
+    }
+  }
+
+  setAutoRotation(value: boolean) {
+    this.autoRotation = value;
+    this.inactive = 0;
   }
 
   setPreviewSail(state: SailState) {
@@ -546,7 +580,11 @@ export class CustomizationPreviewRenderer {
     this.simulationTime += dt;
     this.step(dt);
     this.inactive += dt;
-    if (this.inactive > 1.5 && this.pointerId === undefined)
+    if (
+      this.autoRotation &&
+      this.inactive > 1.5 &&
+      this.pointerId === undefined
+    )
       this.angle += 0.0018;
     const target = this.cameraTarget;
     target.x = damp(

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PLAYER_LOADOUT,
   isValidPlayerLoadout,
+  sanitizeCustomSailSettings,
+  sanitizeHexColor,
   sanitizePlayerLoadout,
 } from "../src/index";
 
@@ -40,5 +42,59 @@ describe("player loadouts", () => {
     });
     expect(isValidPlayerLoadout(result.loadout)).toBe(true);
     expect(isValidPlayerLoadout({})).toBe(false);
+  });
+
+  it("normalizes custom colors and clamps custom sail transforms", () => {
+    const assetId = "A".repeat(64);
+    const result = sanitizePlayerLoadout({
+      ...DEFAULT_PLAYER_LOADOUT,
+      cosmeticProfile: {
+        ...DEFAULT_PLAYER_LOADOUT.cosmeticProfile,
+        hullColor: "#AABBCC",
+        deckColor: "red",
+      },
+      sailCosmeticProfile: {
+        ...DEFAULT_PLAYER_LOADOUT.sailCosmeticProfile,
+        sailColor: "#010203",
+        customSail: {
+          assetId,
+          fit: "CONTAIN",
+          scale: 99,
+          offsetX: -3,
+          offsetY: 3,
+          rotation: 360,
+          mirrorX: true,
+          mirrorY: false,
+          opacity: -2,
+          tint: "#FEDCBA",
+          preserveColors: false,
+        },
+      },
+    });
+    expect(result.loadout.cosmeticProfile).toMatchObject({
+      hullColor: "#aabbcc",
+    });
+    expect(result.loadout.cosmeticProfile.deckColor).toBeUndefined();
+    expect(result.loadout.sailCosmeticProfile.customSail).toEqual({
+      assetId: assetId.toLowerCase(),
+      fit: "CONTAIN",
+      scale: 4,
+      offsetX: -1,
+      offsetY: 1,
+      rotation: 180,
+      mirrorX: true,
+      mirrorY: false,
+      opacity: 0,
+      tint: "#fedcba",
+      preserveColors: false,
+    });
+  });
+
+  it("rejects malformed colors and sail asset identifiers", () => {
+    expect(sanitizeHexColor("#123abc")).toBe("#123abc");
+    expect(sanitizeHexColor("rgb(1 2 3)")).toBeUndefined();
+    expect(
+      sanitizeCustomSailSettings({ assetId: "../asset", fit: "COVER" }),
+    ).toBeUndefined();
   });
 });

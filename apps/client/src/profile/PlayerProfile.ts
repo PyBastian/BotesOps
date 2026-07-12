@@ -1,6 +1,6 @@
 import {
   DEFAULT_PLAYER_LOADOUT,
-  isValidPlayerLoadout,
+  sanitizePlayerLoadout,
   type PlayerLoadoutSelection,
 } from "@game/protocol";
 
@@ -43,7 +43,7 @@ export interface AccessibilitySettings {
 }
 
 export interface LocalPlayerProfile {
-  version: 2;
+  version: 3;
   displayName: string;
   loadout: PlayerLoadoutSelection;
   graphicsSettings: GraphicsSettings;
@@ -52,8 +52,11 @@ export interface LocalPlayerProfile {
   accessibilitySettings: AccessibilitySettings;
 }
 
-const KEY = "tidefire:player-profile:v2";
-const LEGACY_KEY = "naval-arena:player-profile:v1";
+const KEY = "tidefire:player-profile:v3";
+const LEGACY_KEYS = [
+  "tidefire:player-profile:v2",
+  "naval-arena:player-profile:v1",
+];
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   waterQuality: "MEDIUM",
   waterNormalLayers: 2,
@@ -90,7 +93,7 @@ export const DEFAULT_ACCESSIBILITY_SETTINGS: AccessibilitySettings = {
 };
 
 export const defaultPlayerProfile = (): LocalPlayerProfile => ({
-  version: 2,
+  version: 3,
   displayName: "",
   loadout: structuredClone(DEFAULT_PLAYER_LOADOUT),
   graphicsSettings: { ...DEFAULT_GRAPHICS_SETTINGS },
@@ -103,10 +106,10 @@ export function parsePlayerProfile(raw: unknown): LocalPlayerProfile {
   const defaults = defaultPlayerProfile();
   if (
     !record(raw) ||
-    (raw.version !== 1 && raw.version !== 2) ||
-    !isValidPlayerLoadout(raw.loadout)
+    (raw.version !== 1 && raw.version !== 2 && raw.version !== 3)
   )
     return defaults;
+  const loadout = sanitizePlayerLoadout(raw.loadout).loadout;
   const graphics = record(raw.graphicsSettings) ? raw.graphicsSettings : {};
   const audio = record(raw.audioSettings) ? raw.audioSettings : {};
   const minimap = record(raw.minimapSettings) ? raw.minimapSettings : {};
@@ -114,10 +117,10 @@ export function parsePlayerProfile(raw: unknown): LocalPlayerProfile {
     ? raw.accessibilitySettings
     : {};
   return {
-    version: 2,
+    version: 3,
     displayName:
       typeof raw.displayName === "string" ? raw.displayName.slice(0, 20) : "",
-    loadout: raw.loadout,
+    loadout,
     graphicsSettings: {
       ...defaults.graphicsSettings,
       waterQuality: quality(
@@ -176,7 +179,9 @@ export function parsePlayerProfile(raw: unknown): LocalPlayerProfile {
 
 export function loadPlayerProfile(): LocalPlayerProfile {
   try {
-    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
+    const raw =
+      localStorage.getItem(KEY) ??
+      LEGACY_KEYS.map((key) => localStorage.getItem(key)).find(Boolean);
     return parsePlayerProfile(JSON.parse(raw ?? "null"));
   } catch {
     return defaultPlayerProfile();
@@ -186,7 +191,7 @@ export function loadPlayerProfile(): LocalPlayerProfile {
 export function savePlayerProfile(profile: LocalPlayerProfile): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(parsePlayerProfile(profile)));
-    localStorage.removeItem(LEGACY_KEY);
+    LEGACY_KEYS.forEach((key) => localStorage.removeItem(key));
     return true;
   } catch {
     return false;

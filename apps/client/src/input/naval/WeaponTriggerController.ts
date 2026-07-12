@@ -74,6 +74,9 @@ export class WeaponTriggerController {
   get reloading() {
     return performance.now() < this.reloadUntil;
   }
+  get charging() {
+    return this.held;
+  }
   get shotSequence() {
     return this.sequence;
   }

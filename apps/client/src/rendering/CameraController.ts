@@ -2,7 +2,13 @@ import { PerspectiveCamera, Vector3 } from "three";
 export class CameraController {
   readonly camera = new PerspectiveCamera(55, 1, 0.1, 1200);
   private target = new Vector3();
+  private readonly desired = new Vector3();
+  private readonly desiredTarget = new Vector3();
   private distance = 20;
+  private kickAmount = 0;
+  private shakeAmount = 0;
+  private elapsed = 0;
+  private reducedMotion = false;
   constructor(private container: HTMLElement) {
     this.resize();
   }
@@ -22,26 +28,47 @@ export class CameraController {
     aim?: { x: number; y: number; z: number },
     precision = false,
   ) {
+    this.elapsed += dt;
     const aimX = aim ? Math.max(-8, Math.min(8, (aim.x - x) * 0.12)) : 0,
       aimZ = aim ? Math.max(-8, Math.min(8, (aim.z - z) * 0.12)) : 0,
       distance = precision ? this.distance * 0.72 : this.distance;
-    const desired = new Vector3(
-        x - Math.sin(yaw) * distance + aimX * 0.25,
-        y + 10 + pitch * 0.16,
-        z - Math.cos(yaw) * distance + aimZ * 0.25,
-      ),
-      t = 1 - Math.exp(-5 * dt);
-    this.camera.position.lerp(desired, t);
-    this.target.lerp(
-      new Vector3(
-        x + Math.sin(yaw) * 7 + aimX,
-        y + 1,
-        z + Math.cos(yaw) * 7 + aimZ,
-      ),
-      t,
+    const shake = this.reducedMotion ? 0 : this.shakeAmount;
+    this.desired.set(
+      x - Math.sin(yaw) * (distance + this.kickAmount) +
+        aimX * 0.25 +
+        Math.sin(this.elapsed * 71) * shake,
+      y +
+        10 +
+        pitch * 0.16 +
+        Math.cos(this.elapsed * 83) * shake * 0.55,
+      z - Math.cos(yaw) * (distance + this.kickAmount) +
+        aimZ * 0.25 +
+        Math.cos(this.elapsed * 67) * shake,
     );
+    const t = 1 - Math.exp(-5 * dt);
+    this.camera.position.lerp(this.desired, t);
+    this.desiredTarget.set(
+      x + Math.sin(yaw) * 7 + aimX,
+      y + 1,
+      z + Math.cos(yaw) * 7 + aimZ,
+    );
+    this.target.lerp(this.desiredTarget, t);
     this.camera.lookAt(this.target);
     this.camera.rotation.z += roll * 0.035;
+    this.kickAmount *= Math.exp(-12 * dt);
+    this.shakeAmount *= Math.exp(-9 * dt);
+  }
+  kick(kick = 1, shake = 0.18) {
+    if (this.reducedMotion) return;
+    this.kickAmount = Math.max(this.kickAmount, kick);
+    this.shakeAmount = Math.max(this.shakeAmount, shake);
+  }
+  setReducedMotion(value: boolean) {
+    this.reducedMotion = value;
+    if (value) {
+      this.kickAmount = 0;
+      this.shakeAmount = 0;
+    }
   }
   zoom(delta: number) {
     this.distance = Math.max(

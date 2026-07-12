@@ -18,7 +18,6 @@ import {
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
-  TorusGeometry,
   type Material,
   type Object3D,
 } from "three";
@@ -26,18 +25,25 @@ import {
   DEFAULT_PLAYER_LOADOUT,
   HULL_COLORS,
   SECONDARY_COLORS,
-  TRIM_COLORS,
   WEAPON_FINISHES,
   presetValue,
   type BoatCosmeticProfile,
   type SailCosmeticProfile,
+  type SailImageFit,
   type PlayerState,
   type WindState,
 } from "@game/protocol";
+import type { PublicGameConfig } from "@game/config/public";
 import { boatVisuals } from "../assets/AssetCatalog";
 import { BOAT_MATERIAL_PROFILES } from "./materialProfiles";
 import { disposeObject } from "./ResourceTracker";
 import { SAIL_HEIGHT, SAIL_WIDTH, sailBounds } from "./sailGeometry";
+import { ChargeIndicator, type ChargeIndicatorState } from "./ChargeIndicator";
+import {
+  acquireSailTexture,
+  releaseSailTexture,
+} from "./SailTextureCache";
+import { apparentWind, sailResponse } from "./sailDynamics";
 
 function label(name: string) {
   const canvas = document.createElement("canvas");
@@ -63,6 +69,7 @@ function label(name: string) {
   );
   sprite.position.y = 3.2;
   sprite.scale.set(5, 1.25, 1);
+  sprite.name = "PlayerNameLabel";
   return sprite;
 }
 
@@ -123,19 +130,20 @@ function fallbackBoat() {
     metalness: 0.48,
   });
   const shape = new Shape();
-  shape.moveTo(-0.88, -1.55);
-  shape.lineTo(0.88, -1.55);
-  shape.quadraticCurveTo(1.02, -0.55, 0.75, 0.72);
-  shape.quadraticCurveTo(0.55, 1.42, 0, 1.78);
-  shape.quadraticCurveTo(-0.55, 1.42, -0.75, 0.72);
-  shape.quadraticCurveTo(-1.02, -0.55, -0.88, -1.55);
+  shape.moveTo(-0.76, -1.62);
+  shape.lineTo(0.76, -1.62);
+  shape.quadraticCurveTo(1.02, -0.42, 0.7, 0.88);
+  shape.quadraticCurveTo(0.43, 1.55, 0, 1.92);
+  shape.quadraticCurveTo(-0.43, 1.55, -0.7, 0.88);
+  shape.quadraticCurveTo(-1.02, -0.42, -0.76, -1.62);
   shape.closePath();
   const hull = new Mesh(
     new ExtrudeGeometry(shape, {
-      depth: 0.58,
+      depth: 0.62,
       bevelEnabled: true,
-      bevelSize: 0.1,
-      bevelThickness: 0.1,
+      bevelSize: 0.13,
+      bevelThickness: 0.14,
+      bevelSegments: 2,
     }),
     hullMaterial,
   );
@@ -143,20 +151,14 @@ function fallbackBoat() {
   hull.position.y = 0.12;
   hull.name = "FallbackBoatHull";
   const innerHull = new Mesh(
-    new BoxGeometry(1.12, 0.22, 2.2),
+    new BoxGeometry(1.16, 0.24, 2.55),
     woodMaterial(0x39231a, 0.92),
   );
   innerHull.name = "InnerHull";
-  innerHull.position.set(0, 0.48, -0.08);
-  const deck = new Mesh(new BoxGeometry(1.3, 0.14, 2.5), deckMaterial);
+  innerHull.position.set(0, 0.48, -0.12);
+  const deck = new Mesh(new BoxGeometry(1.25, 0.12, 2.5), deckMaterial);
   deck.name = "Deck";
   deck.position.set(0, 0.66, -0.08);
-  const stripe = new Mesh(
-    new BoxGeometry(0.12, 0.05, 2.1),
-    new MeshStandardMaterial({ color: 0x4f2f20, roughness: 0.86 }),
-  );
-  stripe.name = "DeckPlankSeam";
-  stripe.position.set(0, 0.74, -0.18);
   const gunwaleGeometry = new BoxGeometry(0.1, 0.1, 2.5);
   const gunwaleLeft = new Mesh(gunwaleGeometry, trimMaterial);
   gunwaleLeft.name = "GunwaleLeft";
@@ -164,10 +166,10 @@ function fallbackBoat() {
   const gunwaleRight = new Mesh(gunwaleGeometry, trimMaterial);
   gunwaleRight.name = "GunwaleRight";
   gunwaleRight.position.set(0.66, 0.76, -0.08);
-  const rudder = new Mesh(new BoxGeometry(0.08, 0.55, 0.16), ironMaterial);
+  const rudder = new Mesh(new BoxGeometry(0.1, 0.62, 0.28), ironMaterial);
   rudder.name = "Rudder";
   rudder.position.set(0, 0.32, -1.55);
-  group.add(hull, innerHull, deck, stripe, gunwaleLeft, gunwaleRight, rudder);
+  group.add(hull, innerHull, deck, gunwaleLeft, gunwaleRight, rudder);
   return group;
 }
 
@@ -257,21 +259,10 @@ function woodTone(id: string) {
   );
 }
 
-function emblemTexture(id: string) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 128;
-  const context = canvas.getContext("2d")!;
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#f5e6c0";
-  context.shadowColor = "#071724cc";
-  context.shadowBlur = 5;
-  context.font = "bold 68px serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(emblemGlyph(id), 64, 67);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
+function colorValue(value: string | undefined, fallback: number) {
+  return value && /^#[0-9a-f]{6}$/i.test(value)
+    ? Number.parseInt(value.slice(1), 16)
+    : fallback;
 }
 
 function sailTexture(profile: SailCosmeticProfile) {
@@ -326,17 +317,25 @@ export class PlayerEntity {
   private readonly cannonYaw = new Group();
   private readonly cannonPitch = new Group();
   private readonly muzzlePoint = new Group();
-  private readonly cosmeticDetails = new Group();
   private readonly mastRoot = new Group();
   private readonly boomPivot = new Group();
   private readonly sailMesh: Mesh;
+  private readonly furledSail: Mesh;
   private readonly pennant: Mesh;
   private readonly oars: Mesh[] = [];
   private readonly riggingMeshes: Mesh[] = [];
   private readonly sailReefBand: Mesh;
-  private readonly emblemDecal: Mesh;
   private readonly muzzleFlash: Mesh;
+  private readonly muzzleSmoke: Mesh;
+  private readonly muzzleShockwave: Mesh;
+  private readonly muzzleSparks: Mesh[] = [];
   private readonly damageSmoke: Mesh;
+  private readonly wakeRoot = new Group();
+  private readonly wakeMeshes: Mesh[] = [];
+  private readonly spray: Mesh[] = [];
+  private readonly chargeIndicator?: ChargeIndicator;
+  private customSailTextureKey?: string;
+  private customSailRequest = 0;
   private cosmetics: BoatCosmeticProfile = {
     ...DEFAULT_PLAYER_LOADOUT.cosmeticProfile,
   };
@@ -350,6 +349,12 @@ export class PlayerEntity {
   private flashAge = 1;
   private targetSailDeployment = 0;
   private sailDeployment = 0;
+  private velocityX = 0;
+  private velocityY = 0;
+  private velocityZ = 0;
+  private turnRate = 0;
+  private alive = true;
+  private connected = true;
   private wind: WindState = {
     directionX: 1,
     directionZ: 0,
@@ -358,14 +363,20 @@ export class PlayerEntity {
     simulationTime: 0,
   };
 
-  constructor(player: PlayerState, local: boolean) {
+  constructor(
+    player: PlayerState,
+    local: boolean,
+    private readonly publicConfig?: PublicGameConfig,
+  ) {
     this.root.name = "BoatEntityRoot";
     this.visualTiltRoot.name = "VisualTiltRoot";
     this.boatModel.name = "ImportedBoatModel";
     this.cannonYaw.name = "CannonYawPivot";
     this.cannonPitch.name = "CannonPitchPivot";
     this.muzzlePoint.name = "MuzzlePoint";
-    this.boatModel.add(fallbackBoat());
+    const proceduralBoat = fallbackBoat();
+    proceduralBoat.position.y = publicConfig?.boatVisual.waterlineOffset ?? 0;
+    this.boatModel.add(proceduralBoat);
     this.cannonPitch.add(fallbackCannon());
     this.cannonPitch.position.y = 0.67;
     this.cannonPitch.add(this.muzzlePoint);
@@ -385,8 +396,17 @@ export class PlayerEntity {
     boom.name = "BoomRigging";
     boom.rotation.z = Math.PI / 2;
     boom.position.set(0, 3.55, -0.15);
+    const clothSegments = Math.max(
+      6,
+      Math.min(24, publicConfig?.boatVisual.clothSubdivisions ?? 10),
+    );
     this.sailMesh = new Mesh(
-      new PlaneGeometry(SAIL_WIDTH, SAIL_HEIGHT, 6, 5),
+      new PlaneGeometry(
+        SAIL_WIDTH,
+        SAIL_HEIGHT,
+        clothSegments,
+        Math.max(5, Math.round(clothSegments * 0.78)),
+      ),
       new MeshStandardMaterial({
         color: 0xd9d1bd,
         roughness: 0.92,
@@ -407,9 +427,26 @@ export class PlayerEntity {
     );
     this.sailReefBand.name = "SailReefBand";
     this.sailReefBand.position.set(0, 3.45, -0.16);
+    this.furledSail = new Mesh(
+      new CylinderGeometry(0.11, 0.15, SAIL_WIDTH, 10, 5),
+      new MeshStandardMaterial({
+        color: 0xd9d1bd,
+        roughness: 0.96,
+        side: 2,
+      }),
+    );
+    this.furledSail.name = "FurledSailCloth";
+    this.furledSail.rotation.z = Math.PI / 2;
+    this.furledSail.position.set(0, 3.48, -0.12);
     this.boomPivot.position.set(0, 0, -0.15);
     this.boomPivot.add(boom);
-    this.mastRoot.add(mast, this.boomPivot, this.sailMesh);
+    this.mastRoot.add(
+      mast,
+      this.boomPivot,
+      this.sailMesh,
+      this.sailReefBand,
+      this.furledSail,
+    );
     this.pennant = new Mesh(
       new ConeGeometry(0.08, 0.5, 4),
       new MeshBasicMaterial({ color: 0x7b2636 }),
@@ -447,7 +484,47 @@ export class PlayerEntity {
       new MeshBasicMaterial({ color: 0xffc15a, transparent: true, opacity: 0 }),
     );
     this.muzzleFlash.visible = false;
-    this.muzzlePoint.add(this.muzzleFlash, new PointLight(0xffa43c, 0, 5, 2));
+    this.muzzleSmoke = new Mesh(
+      new SphereGeometry(0.26, 7, 5),
+      new MeshBasicMaterial({
+        color: 0xb8afa4,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      }),
+    );
+    this.muzzleSmoke.visible = false;
+    this.muzzleShockwave = new Mesh(
+      new RingGeometry(0.12, 0.22, 18),
+      new MeshBasicMaterial({
+        color: 0xffd993,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: 2,
+      }),
+    );
+    this.muzzleShockwave.visible = false;
+    const sparkGeometry = new SphereGeometry(0.035, 4, 3);
+    for (let index = 0; index < 7; index++) {
+      const spark = new Mesh(
+        sparkGeometry,
+        new MeshBasicMaterial({
+          color: index % 2 ? 0xff8b38 : 0xffe0a0,
+          transparent: true,
+          opacity: 0,
+        }),
+      );
+      spark.visible = false;
+      this.muzzleSparks.push(spark);
+    }
+    this.muzzlePoint.add(
+      this.muzzleFlash,
+      this.muzzleSmoke,
+      this.muzzleShockwave,
+      ...this.muzzleSparks,
+      new PointLight(0xffa43c, 0, 7, 2),
+    );
     this.damageSmoke = new Mesh(
       new SphereGeometry(0.7, 8, 6),
       new MeshBasicMaterial({
@@ -459,88 +536,77 @@ export class PlayerEntity {
     );
     this.damageSmoke.position.set(0, 2.1, -0.35);
     this.damageSmoke.visible = false;
-    const centralStripe = new Mesh(
-      new BoxGeometry(0.28, 0.07, 1.45),
-      new MeshStandardMaterial({ color: 0xf5f2e9, roughness: 0.45 }),
-    );
-    centralStripe.name = "CentralStripe";
-    centralStripe.position.set(0, 0.92, -0.08);
-    const leftStripe = new Mesh(
-      new BoxGeometry(0.12, 0.08, 1.45),
-      new MeshStandardMaterial({ color: 0xf5f2e9, roughness: 0.45 }),
-    );
-    leftStripe.name = "LeftStripe";
-    leftStripe.position.set(-0.32, 0.93, -0.08);
-    const rightStripe = leftStripe.clone();
-    rightStripe.name = "RightStripe";
-    rightStripe.position.x = 0.32;
-    const trim = new Mesh(
-      new TorusGeometry(0.38, 0.055, 8, 16),
-      new MeshStandardMaterial({
-        color: 0xd5a85e,
-        roughness: 0.4,
-        metalness: 0.8,
-      }),
-    );
-    trim.name = "TrimAccent";
-    trim.rotation.x = Math.PI / 2;
-    trim.position.set(0, 0.88, 0.12);
-    const figurehead = new Mesh(
-      new SphereGeometry(0.14, 8, 6),
-      new MeshStandardMaterial({
-        color: 0x476f66,
-        roughness: 0.58,
-        metalness: 0.38,
-      }),
-    );
-    figurehead.position.set(0, 0.76, 1.65);
-    figurehead.name = "SmallBowOrnament";
-    const lanternMaterial = new MeshBasicMaterial({ color: 0xd3924d });
-    const portLantern = new Mesh(
-      new SphereGeometry(0.09, 6, 4),
-      lanternMaterial,
-    );
-    portLantern.position.set(-0.62, 1.02, -1.12);
-    const starboardLantern = portLantern.clone();
-    starboardLantern.position.x = 0.62;
-    this.emblemDecal = new Mesh(
-      new PlaneGeometry(0.52, 0.52),
-      new MeshBasicMaterial({
-        map: emblemTexture(DEFAULT_PLAYER_LOADOUT.cosmeticProfile.emblemId),
-        transparent: true,
-        alphaTest: 0.05,
-        depthWrite: false,
-        side: 2,
-      }),
-    );
-    this.emblemDecal.name = "HullEmblemDecal";
-    this.emblemDecal.rotation.x = -Math.PI / 2;
-    this.emblemDecal.position.set(0, 0.77, 0.12);
-    this.cosmeticDetails.add(
-      centralStripe,
-      leftStripe,
-      rightStripe,
-      trim,
-      portLantern,
-      starboardLantern,
-      this.emblemDecal,
-    );
-    this.mastRoot.add(figurehead, this.sailReefBand);
+
+    const wakeMaterial = new MeshBasicMaterial({
+      color: 0xd9f8f1,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: 2,
+    });
+    for (const [name, width, length, x, z] of [
+      ["BowWake", 1.7, 2.2, 0, 1.55],
+      ["SternWake", 1.35, 3.4, 0, -2.1],
+      ["PortSideFoam", 0.42, 2.6, -0.8, -0.1],
+      ["StarboardSideFoam", 0.42, 2.6, 0.8, -0.1],
+    ] as const) {
+      const wake = new Mesh(
+        new PlaneGeometry(width, length, 1, 3),
+        wakeMaterial.clone(),
+      );
+      wake.name = name;
+      wake.rotation.x = -Math.PI / 2;
+      wake.position.set(x, -0.42, z);
+      this.wakeMeshes.push(wake);
+      this.wakeRoot.add(wake);
+    }
+    const sprayGeometry = new SphereGeometry(0.065, 5, 4);
+    for (let index = 0; index < 10; index++) {
+      const droplet = new Mesh(
+        sprayGeometry,
+        new MeshBasicMaterial({
+          color: 0xcff7f4,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      droplet.name = `WakeSpray:${index}`;
+      droplet.visible = false;
+      this.spray.push(droplet);
+      this.wakeRoot.add(droplet);
+    }
     this.visualTiltRoot.add(this.boatModel, this.cannonYaw, this.mastRoot);
-    this.visualTiltRoot.add(this.cosmeticDetails);
     this.root.add(
       this.visualTiltRoot,
       this.damageSmoke,
+      this.wakeRoot,
       label(player.displayName),
     );
-    if (local) this.visualTiltRoot.add(localMarker);
+    if (local) {
+      this.visualTiltRoot.add(localMarker);
+      this.chargeIndicator = new ChargeIndicator();
+      const position = publicConfig?.combat.chargeIndicatorPosition;
+      if (position)
+        this.chargeIndicator.sprite.position.set(
+          position.x,
+          position.y,
+          position.z,
+        );
+      const size = publicConfig?.combat.chargeIndicatorSize ?? 1;
+      this.chargeIndicator.sprite.scale.multiplyScalar(size);
+      this.root.add(this.chargeIndicator.sprite);
+    }
+    this.root.scale.setScalar(publicConfig?.boatVisual.scale ?? 1);
   }
 
   setBoatTemplate(template: Object3D) {
     this.boatModel.clear();
     const model = template.clone(true);
     cloneMaterials(model);
-    model.position.y = boatVisuals.BALANCED_SKIF.waterlineOffset;
+    model.position.y =
+      this.publicConfig?.boatVisual.waterlineOffset ??
+      boatVisuals.BALANCED_SKIF.waterlineOffset;
     model.name = "ImportedBoatModel";
     this.boatModel.add(model);
     this.cosmeticsKey = "";
@@ -562,18 +628,21 @@ export class PlayerEntity {
     profile: BoatCosmeticProfile,
     sailProfile: SailCosmeticProfile = this.sailCosmetics,
   ) {
-    const key = `${Object.values(profile).join("|")}::${Object.values(sailProfile).join("|")}`;
+    const key = JSON.stringify([profile, sailProfile]);
     if (key === this.cosmeticsKey) return;
     this.cosmeticsKey = key;
     this.cosmetics = { ...profile };
     this.sailCosmetics = { ...sailProfile };
-    const hullColor = presetValue(HULL_COLORS, profile.hullColorId, 0x1677b8);
+    const hullColor = colorValue(
+      profile.hullColor,
+      presetValue(HULL_COLORS, profile.hullColorId, 0x5b3826),
+    );
     const secondaryColor = presetValue(
       SECONDARY_COLORS,
       profile.secondaryColorId,
       0xf5f2e9,
     );
-    const trimColor = presetValue(TRIM_COLORS, profile.trimColorId, 0xd5a85e);
+    const deckColor = colorValue(profile.deckColor, secondaryColor);
     const materialProfile = BOAT_MATERIAL_PROFILES.BALANCED_SKIF!;
     const proceduralWood = Boolean(
       this.boatModel.getObjectByName("FallbackBoatHull"),
@@ -594,8 +663,8 @@ export class PlayerEntity {
           pbr.map?.dispose();
           pbr.map = woodTexture(
             object.name === "Deck"
-              ? woodTone(profile.hullColorId) + 0x1a120c
-              : woodTone(profile.hullColorId),
+              ? deckColor
+              : colorValue(profile.hullColor, woodTone(profile.hullColorId)),
           );
           pbr.color.setHex(0xffffff);
           pbr.needsUpdate = true;
@@ -612,56 +681,31 @@ export class PlayerEntity {
           pbr.envMapIntensity = materialProfile.envMapIntensity;
       }
     });
-    for (const name of ["CentralStripe", "LeftStripe", "RightStripe"]) {
-      const stripe = this.cosmeticDetails.getObjectByName(name) as
-        | Mesh
-        | undefined;
-      if (stripe)
-        (stripe.material as MeshStandardMaterial).color.setHex(secondaryColor);
-    }
-    const central = this.cosmeticDetails.getObjectByName("CentralStripe");
-    const left = this.cosmeticDetails.getObjectByName("LeftStripe");
-    const right = this.cosmeticDetails.getObjectByName("RightStripe");
-    if (central && left && right) {
-      central.visible =
-        profile.hullPatternId === "CENTRAL_STRIPE" ||
-        profile.hullPatternId === "WARNING_STRIPE";
-      left.visible =
-        profile.hullPatternId === "DOUBLE_STRIPE" ||
-        profile.hullPatternId === "CAMOUFLAGE";
-      right.visible = left.visible;
-      if (profile.hullPatternId === "SPLIT_HULL") {
-        (central as Mesh).scale.x = 2.8;
-        (central as Mesh).material = new MeshStandardMaterial({
-          color: secondaryColor,
-          roughness: 0.58,
-        });
-        central.visible = true;
-      } else (central as Mesh).scale.x = 1;
-    }
-    const trim = this.cosmeticDetails.getObjectByName("TrimAccent") as
-      | Mesh
-      | undefined;
-    if (trim) (trim.material as MeshStandardMaterial).color.setHex(trimColor);
     const sailMaterial = this.sailMesh.material as MeshStandardMaterial;
-    sailMaterial.color.setHex(sailColor(sailProfile.sailColorId));
-    sailMaterial.map?.dispose();
-    sailMaterial.map = sailTexture(sailProfile);
-    sailMaterial.needsUpdate = true;
-    (this.sailReefBand.material as MeshStandardMaterial).color.setHex(
+    const sailBase = colorValue(
+      sailProfile.sailColor,
       sailColor(sailProfile.sailColorId),
     );
-    const decalMaterial = this.emblemDecal.material as MeshBasicMaterial;
-    decalMaterial.map?.dispose();
-    decalMaterial.map = emblemTexture(profile.emblemId);
-    decalMaterial.needsUpdate = true;
-    this.emblemDecal.visible = profile.emblemId !== "NONE";
-    const ropeColor =
+    sailMaterial.color.setHex(sailBase);
+    if (this.customSailTextureKey) {
+      releaseSailTexture(this.customSailTextureKey);
+      this.customSailTextureKey = undefined;
+    } else sailMaterial.map?.dispose();
+    sailMaterial.map = sailTexture(sailProfile);
+    sailMaterial.needsUpdate = true;
+    for (const material of [
+      this.sailReefBand.material,
+      this.furledSail.material,
+    ] as MeshStandardMaterial[])
+      material.color.setHex(sailBase);
+    const ropeColor = colorValue(
+      sailProfile.ropeColor,
       sailProfile.ropeColorId === "TARRED"
         ? 0x25201d
         : sailProfile.ropeColorId === "CRIMSON"
           ? 0x7b2636
-          : 0xb99568;
+          : 0xb99568,
+    );
     this.riggingMeshes.forEach((mesh) =>
       (mesh.material as MeshStandardMaterial).color.setHex(ropeColor),
     );
@@ -678,13 +722,41 @@ export class PlayerEntity {
       for (const material of materials) {
         const pbr = material as MeshStandardMaterial;
         if ("roughness" in pbr) {
-          pbr.color?.setHex(finish.value);
+          pbr.color?.setHex(
+            colorValue(profile.weaponColor, finish.value),
+          );
           pbr.roughness = finish.roughness;
           pbr.metalness = finish.metalness;
           pbr.envMapIntensity = finish.envMapIntensity;
         }
       }
     });
+    const custom = sailProfile.customSail;
+    if (custom?.assetId) {
+      const request = ++this.customSailRequest;
+      const acquired = acquireSailTexture(custom);
+      this.customSailTextureKey = acquired.key;
+      void acquired.texture
+        .then((texture) => {
+          if (
+            request !== this.customSailRequest ||
+            this.customSailTextureKey !== acquired.key
+          )
+            return;
+          sailMaterial.map?.dispose();
+          sailMaterial.map = texture;
+          sailMaterial.color.setHex(0xffffff);
+          sailMaterial.needsUpdate = true;
+          (this.furledSail.material as MeshStandardMaterial).map = texture;
+          (this.furledSail.material as MeshStandardMaterial).needsUpdate = true;
+        })
+        .catch(() => {
+          if (this.customSailTextureKey === acquired.key) {
+            releaseSailTexture(acquired.key);
+            this.customSailTextureKey = undefined;
+          }
+        });
+    } else this.customSailRequest++;
   }
 
   fire() {
@@ -694,6 +766,19 @@ export class PlayerEntity {
     const material = this.muzzleFlash.material as MeshBasicMaterial;
     material.opacity = 1;
     this.muzzleFlash.scale.setScalar(1.4);
+    this.muzzleSmoke.visible = true;
+    this.muzzleSmoke.position.z = 0.15;
+    this.muzzleSmoke.scale.setScalar(0.7);
+    (this.muzzleSmoke.material as MeshBasicMaterial).opacity = 0.72;
+    this.muzzleShockwave.visible = true;
+    this.muzzleShockwave.scale.setScalar(0.6);
+    (this.muzzleShockwave.material as MeshBasicMaterial).opacity = 0.9;
+    this.muzzleSparks.forEach((spark, index) => {
+      const angle = (index / this.muzzleSparks.length) * Math.PI * 2;
+      spark.position.set(Math.cos(angle) * 0.08, Math.sin(angle) * 0.08, 0.12);
+      spark.visible = true;
+      (spark.material as MeshBasicMaterial).opacity = 1;
+    });
     const light = this.muzzlePoint.children.find(
       (child) => child instanceof PointLight,
     ) as PointLight | undefined;
@@ -706,6 +791,12 @@ export class PlayerEntity {
     this.targetCannonYaw = player.cannonYaw;
     this.targetCannonPitch = player.cannonPitch;
     this.targetSailDeployment = player.sailDeployment;
+    this.velocityX = player.velocityX;
+    this.velocityY = player.velocityY;
+    this.velocityZ = player.velocityZ;
+    this.turnRate = player.yawVelocity;
+    this.alive = player.alive;
+    this.connected = player.connected;
     this.setCosmetics(
       {
         hullColorId: player.hullColorId,
@@ -714,12 +805,32 @@ export class PlayerEntity {
         hullPatternId: player.hullPatternId,
         emblemId: player.emblemId,
         weaponFinishId: player.weaponFinishId,
+        hullColor: player.hullColor || undefined,
+        deckColor: player.deckColor || undefined,
+        weaponColor: player.weaponColor || undefined,
       },
       {
         sailColorId: player.sailColorId,
         sailPatternId: player.sailPatternId,
         sailEmblemId: player.sailEmblemId,
         ropeColorId: player.ropeColorId,
+        sailColor: player.sailColor || undefined,
+        ropeColor: player.ropeColor || undefined,
+        customSail: player.customSailAssetId
+          ? {
+              assetId: player.customSailAssetId,
+              fit: player.customSailFit as SailImageFit,
+              scale: player.customSailScale,
+              offsetX: player.customSailOffsetX,
+              offsetY: player.customSailOffsetY,
+              rotation: player.customSailRotation,
+              mirrorX: player.customSailMirrorX,
+              mirrorY: player.customSailMirrorY,
+              opacity: player.customSailOpacity,
+              tint: player.customSailTint || undefined,
+              preserveColors: player.customSailPreserveColors,
+            }
+          : undefined,
       },
     );
     this.root.visible = true;
@@ -737,6 +848,8 @@ export class PlayerEntity {
       this.visualTiltRoot,
       player.connected ? (player.invulnerable ? 0.68 : 1) : 0.32,
     );
+    if (!this.alive || !this.connected)
+      this.chargeIndicator?.set(0, "HIDDEN");
   }
 
   setPreviewAim(yaw: number, pitch: number) {
@@ -746,6 +859,24 @@ export class PlayerEntity {
 
   setWind(wind: WindState) {
     this.wind = wind;
+  }
+
+  setVisualVelocity(x: number, y: number, z: number) {
+    this.velocityX = x;
+    this.velocityY = y;
+    this.velocityZ = z;
+  }
+
+  setChargeIndicator(
+    charge: number,
+    state: ChargeIndicatorState,
+    reducedMotion = false,
+  ) {
+    this.chargeIndicator?.set(
+      charge,
+      this.alive && this.connected ? state : "HIDDEN",
+      reducedMotion,
+    );
   }
 
   step(dt: number) {
@@ -764,37 +895,64 @@ export class PlayerEntity {
     const bounds = sailBounds(this.sailDeployment);
     this.sailMesh.scale.set(1, deployment, 1);
     this.sailMesh.position.y = bounds.centerY;
-    this.sailReefBand.visible = this.sailDeployment < 0.98;
+    this.sailMesh.visible = this.sailDeployment > 0.08;
+    this.furledSail.visible = this.sailDeployment < 0.16;
+    this.furledSail.scale.set(1, 1 + (1 - this.sailDeployment) * 0.25, 1);
+    this.sailReefBand.visible =
+      this.sailDeployment >= 0.08 && this.sailDeployment < 0.98;
     this.sailReefBand.position.y = bounds.minY;
-    sailMaterial.opacity = 0.08 + this.sailDeployment * 0.88;
-    const windAngle =
-      Math.atan2(this.wind.directionX, this.wind.directionZ) -
-      this.root.rotation.y;
+    sailMaterial.opacity = this.sailCosmetics.customSail?.opacity ?? 0.96;
+    const apparent = apparentWind(
+      this.wind,
+      this.velocityX,
+      this.velocityZ,
+      this.root.rotation.y,
+    );
+    const boatVisual = this.publicConfig?.boatVisual;
+    const response = sailResponse(
+      apparent,
+      deployment,
+      (boatVisual?.sailBillow ?? 0.32) / 18.8,
+      ((boatVisual?.boomLimitDegrees ?? 55) * Math.PI) / 180,
+      boatVisual?.sailBillow ?? 0.32,
+    );
+    const windAngle = apparent.relativeAngle;
     this.boomPivot.rotation.y +=
-      (Math.max(-0.96, Math.min(0.96, windAngle)) - this.boomPivot.rotation.y) *
+      (response.boomAngle - this.boomPivot.rotation.y) *
       (1 - Math.exp(-6 * dt));
     const geometry = this.sailMesh.geometry;
     const positions = geometry.getAttribute("position");
     const halfWidth = SAIL_WIDTH / 2;
-    const billow = Math.min(
-      0.32,
-      this.wind.speed * 0.012 * this.wind.gustMultiplier,
-    );
+    const billow = response.billow;
+    const luff = response.luff;
+    const uvs = geometry.getAttribute("uv");
     for (let index = 0; index < positions.count; index++) {
       const x = positions.getX(index);
       const normalizedX = Math.max(-1, Math.min(1, x / halfWidth));
-      const edgeWeight = 1 - Math.abs(normalizedX) * 0.35;
+      const normalizedY = Math.max(
+        0,
+        Math.min(1, positions.getY(index) / SAIL_HEIGHT + 0.5),
+      );
+      const clothShape =
+        Math.sin((normalizedX * 0.5 + 0.5) * Math.PI) *
+        Math.sin(normalizedY * Math.PI);
+      const flutterStrength = luff
+        ? (boatVisual?.sailLuff ?? 0.3) * 0.32
+        : (boatVisual?.sailFlutter ?? 0.12) * 0.21;
+      const flutter =
+        Math.sin(
+          this.wind.simulationTime * (luff ? 8.5 : 3.2) +
+            normalizedX * 4.4 +
+            normalizedY * 2.1,
+        ) * flutterStrength;
       positions.setZ(
         index,
-        Math.sin(
-          this.wind.simulationTime * 2.8 + normalizedX * 2.2 + windAngle,
-        ) *
-          billow *
-          edgeWeight *
-          deployment,
+        Math.sign(windAngle || 1) * billow * clothShape + flutter * deployment,
       );
+      uvs.setY(index, 1 - (1 - normalizedY) * deployment);
     }
     positions.needsUpdate = true;
+    uvs.needsUpdate = true;
     this.pennant.rotation.z =
       Math.sin(this.wind.simulationTime * 5) * 0.12 * this.wind.gustMultiplier;
     this.damageSmoke.position.y =
@@ -809,10 +967,71 @@ export class PlayerEntity {
     material.opacity = Math.max(0, 1 - this.flashAge);
     this.muzzleFlash.scale.setScalar(1.4 + this.flashAge * 2);
     if (material.opacity <= 0) this.muzzleFlash.visible = false;
+    const fireFade = Math.max(0, 1 - this.flashAge * 0.62);
+    const smokeMaterial = this.muzzleSmoke.material as MeshBasicMaterial;
+    smokeMaterial.opacity = fireFade * 0.58;
+    this.muzzleSmoke.position.z += dt * 1.8;
+    this.muzzleSmoke.scale.setScalar(0.7 + this.flashAge * 0.34);
+    if (smokeMaterial.opacity <= 0) this.muzzleSmoke.visible = false;
+    const shockwaveMaterial = this.muzzleShockwave
+      .material as MeshBasicMaterial;
+    shockwaveMaterial.opacity = Math.max(0, 0.9 - this.flashAge * 1.35);
+    this.muzzleShockwave.scale.setScalar(0.6 + this.flashAge * 0.9);
+    if (shockwaveMaterial.opacity <= 0) this.muzzleShockwave.visible = false;
+    this.muzzleSparks.forEach((spark, index) => {
+      const angle = (index / this.muzzleSparks.length) * Math.PI * 2;
+      spark.position.x += Math.cos(angle) * dt * 2.5;
+      spark.position.y += Math.sin(angle) * dt * 2.5;
+      spark.position.z += dt * 3.4;
+      const sparkMaterial = spark.material as MeshBasicMaterial;
+      sparkMaterial.opacity = Math.max(0, 1 - this.flashAge * 1.8);
+      if (sparkMaterial.opacity <= 0) spark.visible = false;
+    });
     const light = this.muzzlePoint.children.find(
       (child) => child instanceof PointLight,
     ) as PointLight | undefined;
     if (light) light.intensity = Math.max(0, light.intensity - dt * 18);
+    this.updateWake(dt);
+    this.chargeIndicator?.step(this.wind.simulationTime);
+  }
+
+  private updateWake(dt: number) {
+    const speed = Math.hypot(this.velocityX, this.velocityZ);
+    const velocityAngle = Math.atan2(this.velocityX, this.velocityZ);
+    this.wakeRoot.rotation.y = angleDelta(velocityAngle, this.root.rotation.y);
+    const intensity = this.alive ? Math.min(1, speed / 10) : 0;
+    this.wakeMeshes.forEach((wake, index) => {
+      const turnFoam = index > 1 ? Math.min(0.3, Math.abs(this.turnRate) * 0.2) : 0;
+      const material = wake.material as MeshBasicMaterial;
+      material.opacity =
+        (intensity * (index === 0 ? 0.35 : 0.22) + turnFoam) *
+        (this.publicConfig?.boatVisual.wakeStrength ?? 1);
+      wake.scale.y = 0.75 + intensity * (index === 1 ? 1.8 : 0.55);
+      wake.scale.x = 0.75 + intensity * 0.55;
+    });
+    const impact = Math.max(0, -this.velocityY - 1.2);
+    const active = Math.min(
+      this.spray.length,
+      Math.floor(
+        (speed * 0.45 + impact * 2 + Math.abs(this.turnRate) * 2) *
+          (this.publicConfig?.boatVisual.sprayStrength ?? 0.8),
+      ),
+    );
+    this.spray.forEach((droplet, index) => {
+      droplet.visible = index < active && this.alive;
+      if (!droplet.visible) return;
+      const side = index % 2 ? 1 : -1;
+      const phase = this.wind.simulationTime * (4 + index * 0.13) + index;
+      droplet.position.set(
+        side * (0.45 + (index % 3) * 0.16),
+        -0.15 + Math.abs(Math.sin(phase)) * (0.35 + impact * 0.08),
+        1.2 - (index % 4) * 0.32,
+      );
+      const opacity = Math.max(0, 0.72 - (phase % 1) * 0.3);
+      (droplet.material as MeshBasicMaterial).opacity = opacity;
+      droplet.scale.setScalar(0.6 + Math.abs(Math.sin(phase)) * 0.7);
+    });
+    void dt;
   }
 
   setTransform(x: number, z: number, rotation: number) {
@@ -823,6 +1042,21 @@ export class PlayerEntity {
 
   setConnected() {}
   dispose() {
+    this.customSailRequest++;
+    if (this.customSailTextureKey)
+      releaseSailTexture(this.customSailTextureKey);
+    else (this.sailMesh.material as MeshStandardMaterial).map?.dispose();
+    this.boatModel.traverse((object) => {
+      if (!["FallbackBoatHull", "InnerHull", "Deck"].includes(object.name))
+        return;
+      const material = (object as Mesh).material as MeshStandardMaterial;
+      material.map?.dispose();
+    });
+    const nameLabel = this.root.getObjectByName("PlayerNameLabel") as
+      | Sprite
+      | undefined;
+    (nameLabel?.material as SpriteMaterial | undefined)?.map?.dispose();
+    this.chargeIndicator?.dispose();
     disposeObject(this.root);
   }
 }

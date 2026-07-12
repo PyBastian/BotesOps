@@ -137,6 +137,36 @@ describe("central configuration", () => {
     expect(JSON.stringify(one.config)).not.toContain("testing");
     expect(one.config.boats.definitions.BALANCED_SKIF).toBeDefined();
     expect(one.config.menuPreview.oceanResolution).toBe(72);
+    expect(one.config.environment.boundaryCoastlineWidth).toBe(38);
+    expect(one.config.ocean.visual).toMatchObject({
+      absorption: 0.55,
+      seabedDepth: 12,
+    });
+    expect(one.config.sky.cloudCoverage).toBe(0.38);
+    expect(one.config.boatVisual.clothSubdivisions).toBe(18);
+    expect(one.config.workshop.allowedFileFormats).toEqual([
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+    ]);
+    expect(one.config.uploadServer.uploadRateLimit).toBe(4);
+    expect(one.config.combat.trajectorySegments).toBe(48);
+    expect(one.config.audio.maximumSimultaneousSounds).toBe(32);
+  });
+
+  it("rejects incoherent workshop and upload limits", () => {
+    const config = structuredClone(
+      loadGameConfig({
+        environment: "test",
+        rootDirectory,
+        environmentVariables: {},
+      }),
+    );
+    config.workshop.thumbnail_dimensions =
+      config.workshop.output_dimensions + 1;
+    expect(() => validateGameConfig(config, "test")).toThrow(
+      "workshop.thumbnail_dimensions",
+    );
   });
 
   it("keeps the runtime schema available for complete-file validation", () => {

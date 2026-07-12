@@ -1,5 +1,9 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
   CylinderGeometry,
+  Line,
+  LineBasicMaterial,
   Mesh,
   MeshStandardMaterial,
   OctahedronGeometry,
@@ -12,20 +16,30 @@ import type {
   TargetState,
   WindState,
 } from "@game/protocol";
+import type { PublicGameConfig } from "@game/config/public";
 import { PlayerEntity } from "./PlayerEntity";
+
+interface ProjectileVisual {
+  mesh: Mesh;
+  trail: Line;
+  positions: Float32Array;
+  count: number;
+}
+
 export class EntityManager {
   readonly entities = new Map<string, PlayerEntity>();
-  readonly projectiles = new Map<string, Mesh>();
+  readonly projectiles = new Map<string, ProjectileVisual>();
   readonly targets = new Map<string, Mesh>();
   private boatTemplate?: Object3D;
   private cannonTemplate?: Object3D;
   constructor(
     private scene: Scene,
     private localId: string,
+    private readonly publicConfig?: PublicGameConfig,
   ) {}
   add(id: string, p: PlayerState) {
     if (this.entities.has(id)) return;
-    const e = new PlayerEntity(p, id === this.localId);
+    const e = new PlayerEntity(p, id === this.localId, this.publicConfig);
     if (this.boatTemplate) e.setBoatTemplate(this.boatTemplate);
     if (this.cannonTemplate) e.setCannonTemplate(this.cannonTemplate);
     this.entities.set(id, e);
@@ -43,6 +57,15 @@ export class EntityManager {
   }
   fire(id: string) {
     this.entities.get(id)?.fire();
+  }
+  setLocalCharge(
+    charge: number,
+    state: "CHARGING" | "RELOADING" | "HIDDEN",
+    reducedMotion = false,
+  ) {
+    this.entities
+      .get(this.localId)
+      ?.setChargeIndicator(charge, state, reducedMotion);
   }
   update(id: string, p: PlayerState) {
     this.entities.get(id)?.setState(p);
@@ -71,6 +94,11 @@ export class EntityManager {
     const e = this.entities.get(id);
     if (e) {
       e.setState(state);
+      e.setVisualVelocity(
+        p.velocityX ?? state.velocityX,
+        p.velocityY ?? state.velocityY,
+        p.velocityZ ?? state.velocityZ,
+      );
       e.root.position.set(p.x, p.y, p.z);
       e.root.rotation.set(p.pitch, p.yaw, p.roll, "YXZ");
     }
@@ -88,12 +116,40 @@ export class EntityManager {
         emissive: explosive ? 0x662200 : 0,
       }),
     );
-    this.projectiles.set(id, m);
-    this.scene.add(m);
+    m.castShadow = true;
+    const positions = new Float32Array(10 * 3);
+    const trailGeometry = new BufferGeometry();
+    trailGeometry.setAttribute("position", new BufferAttribute(positions, 3));
+    trailGeometry.setDrawRange(0, 0);
+    const trail = new Line(
+      trailGeometry,
+      new LineBasicMaterial({
+        color: explosive ? 0xff8a3d : 0xb8c2c5,
+        transparent: true,
+        opacity: explosive ? 0.74 : 0.42,
+      }),
+    );
+    const visual = { mesh: m, trail, positions, count: 0 };
+    this.projectiles.set(id, visual);
+    this.scene.add(m, trail);
     this.updateProjectile(id, p);
   }
   updateProjectile(id: string, p: ProjectileState) {
-    this.projectiles.get(id)?.position.set(p.x, p.y, p.z);
+    const visual = this.projectiles.get(id);
+    if (!visual) return;
+    visual.mesh.position.set(p.x, p.y, p.z);
+    const maximum = visual.positions.length / 3;
+    for (let index = Math.min(visual.count, maximum - 1); index > 0; index--) {
+      visual.positions[index * 3] = visual.positions[(index - 1) * 3]!;
+      visual.positions[index * 3 + 1] = visual.positions[(index - 1) * 3 + 1]!;
+      visual.positions[index * 3 + 2] = visual.positions[(index - 1) * 3 + 2]!;
+    }
+    visual.positions[0] = p.x;
+    visual.positions[1] = p.y;
+    visual.positions[2] = p.z;
+    visual.count = Math.min(maximum, visual.count + 1);
+    visual.trail.geometry.setDrawRange(0, visual.count);
+    visual.trail.geometry.getAttribute("position").needsUpdate = true;
   }
   addTarget(id: string, target: TargetState) {
     if (this.targets.has(id)) return;
@@ -123,13 +179,24 @@ export class EntityManager {
     this.targets.delete(id);
   }
   removeProjectile(id: string) {
-    const m = this.projectiles.get(id);
-    if (m) {
-      m.geometry.dispose();
-      (m.material as MeshStandardMaterial).dispose();
-      m.removeFromParent();
+    const visual = this.projectiles.get(id);
+    if (visual) {
+      visual.mesh.geometry.dispose();
+      (visual.mesh.material as MeshStandardMaterial).dispose();
+      visual.mesh.removeFromParent();
+      visual.trail.geometry.dispose();
+      (visual.trail.material as LineBasicMaterial).dispose();
+      visual.trail.removeFromParent();
     }
     this.projectiles.delete(id);
+  }
+  diagnostics() {
+    return {
+      boats: this.entities.size,
+      activeWakes: this.entities.size,
+      activeTrails: this.projectiles.size,
+      projectiles: this.projectiles.size,
+    };
   }
   dispose() {
     [...this.entities].forEach(([id]) => this.remove(id));

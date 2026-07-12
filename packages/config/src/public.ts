@@ -9,6 +9,45 @@ export interface PublicOptionDefinition {
   displayName: string;
 }
 
+export interface EnvironmentVisualConfig {
+  boundaryCoastlineWidth: number;
+  coastlineVariation: number;
+  beachWidth: number;
+  wetSandWidth: number;
+  shallowWaterWidth: number;
+  outerLandHeight: number;
+  atmosphericFadeDistance: number;
+  islandHeightScale: number;
+  islandSlope: number;
+  terrainNoise: number;
+  vegetationDensity: number;
+  rockDensity: number;
+}
+
+export interface SkyConfig {
+  zenithColor: string;
+  horizonColor: string;
+  sunColor: string;
+  sunElevation: number;
+  cloudCoverage: number;
+  cloudSpeed: number;
+  cloudScale: number;
+  cloudShadowStrength: number;
+  stormMultiplier: number;
+}
+
+export interface BoatVisualConfig {
+  scale: number;
+  waterlineOffset: number;
+  wakeStrength: number;
+  sprayStrength: number;
+  sailBillow: number;
+  sailFlutter: number;
+  sailLuff: number;
+  boomLimitDegrees: number;
+  clothSubdivisions: number;
+}
+
 export interface MenuPreviewConfig {
   enabled: boolean;
   renderScale: number;
@@ -78,6 +117,7 @@ export interface PublicGameConfig {
     aimSendRateHz: number;
     interpolationDelayMs: number;
   };
+  environment: EnvironmentVisualConfig;
   map: {
     minimumSize: number;
     maximumSize: number;
@@ -108,9 +148,22 @@ export interface PublicGameConfig {
       deepColor: string;
       shallowColor: string;
       horizonColor: string;
+      absorption: number;
+      transparency: number;
+      fresnelStrength: number;
+      refractionStrength: number;
+      sunReflection: number;
+      crestFoam: number;
+      shorelineFoam: number;
+      causticIntensity: number;
+      seabedDepth: number;
+      seabedShallowColor: string;
+      seabedDeepColor: string;
       targetGeometrySegments: number;
     };
   };
+  sky: SkyConfig;
+  boatVisual: BoatVisualConfig;
   menuPreview: MenuPreviewConfig;
   wind: RuntimeWindDefinition;
   sailing: RuntimeSailingDefinition;
@@ -146,7 +199,50 @@ export interface PublicGameConfig {
       }
     >;
   };
-  audio: Record<string, unknown>;
+  audio: {
+    enabled: boolean;
+    masterVolume: number;
+    effectsVolume: number;
+    uiVolume: number;
+    spatialAudio: boolean;
+    pitchVariation: number;
+    volumeVariation: number;
+    maximumSimultaneousSounds: number;
+    spatialAttenuation: number;
+  };
+  workshop: {
+    enableCustomColors: boolean;
+    enableCustomSailUpload: boolean;
+    allowedFileFormats: Array<"image/png" | "image/jpeg" | "image/webp">;
+    maximumSourceBytes: number;
+    maximumProcessedBytes: number;
+    maximumDimensions: number;
+    outputDimensions: number;
+    thumbnailDimensions: number;
+    availableFitModes: Array<"COVER" | "CONTAIN" | "STRETCH" | "CENTER_CROP">;
+    recentColorCount: number;
+    enableEyedropper: boolean;
+  };
+  uploadServer: {
+    uploadRateLimit: number;
+    uploadRateWindowSeconds: number;
+    uploadCountLimit: number;
+    assetExpirySeconds: number;
+    temporaryStorageCapBytes: number;
+    maximumConcurrentProcessing: number;
+    cleanupIntervalSeconds: number;
+  };
+  combat: {
+    trajectorySegments: number;
+    trajectoryAnimationSpeed: number;
+    chargeIndicatorSize: number;
+    chargeIndicatorPosition: { x: number; y: number; z: number };
+    cameraKick: number;
+    shakeStrength: number;
+    particleCounts: Record<string, number>;
+    trailLifetime: number;
+    explosionIntensity: number;
+  };
   ui: Record<string, unknown>;
   customization: {
     hullColors: PublicColorDefinition[];

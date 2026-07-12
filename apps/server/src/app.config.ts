@@ -1,11 +1,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import type { ErrorRequestHandler } from "express";
 import { defineRoom, defineServer, matchMaker } from "colyseus";
 import { playground } from "@colyseus/playground";
 import { WorldRoom } from "./rooms/WorldRoom.js";
 import { gameConfig, serverConfig } from "./config/serverConfig.js";
 import { createPublicConfigResponse } from "@game/config";
+import { SailAssetError } from "./assets/SailAssetStore.js";
+import { sailAssetStore } from "./assets/sailAssets.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const clientDist = path.isAbsolute(serverConfig.client_dist)
@@ -37,14 +40,15 @@ export default defineServer({
         response.set("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
         response.set(
           "Access-Control-Allow-Headers",
-          "Content-Type, Authorization",
+          "Content-Type, Authorization, X-Sail-Client-Token, X-Sail-Filename, X-Sail-Content-Hash",
         );
         return response.sendStatus(204);
       }
       return next();
     });
-    app.use(express.static(clientDist));
-    app.get("/health", (_request, response) => response.json({ ok: true }));
+    app.get("/health", (_request, response) =>
+      response.json({ ok: true, sailAssets: sailAssetStore.stats() }),
+    );
     app.get("/api/config/public", (_request, response) => {
       const payload = createPublicConfigResponse(gameConfig);
       response.set("ETag", `"${payload.checksum}"`);
@@ -54,6 +58,64 @@ export default defineServer({
       );
       return response.json(payload);
     });
+    app.post(
+      "/api/sail-assets",
+      express.raw({
+        type: () => true,
+        limit: gameConfig.workshop.maximum_source_bytes,
+      }),
+      async (request, response) => {
+        if (!gameConfig.workshop.enable_custom_sail_upload)
+          return response.status(404).json({ error: "Sail uploads disabled" });
+        if (!Buffer.isBuffer(request.body))
+          return response
+            .status(400)
+            .json({ error: "The request body must be image bytes." });
+        try {
+          const result = await sailAssetStore.upload(
+            request.body,
+            request.get("content-type") ?? "",
+            request.get("x-sail-client-token") ?? "",
+          );
+          response.set("Cache-Control", "no-store");
+          return response.status(result.deduplicated ? 200 : 201).json(result);
+        } catch (error) {
+          if (error instanceof SailAssetError)
+            return response.status(error.status).json({
+              error: error.message,
+              code: error.code,
+            });
+          throw error;
+        }
+      },
+    );
+    app.get("/api/sail-assets/:assetId", (request, response) => {
+      const assetId = String(request.params.assetId).toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(assetId))
+        return response.status(404).json({ error: "Sail image not found" });
+      const asset = sailAssetStore.get(assetId);
+      if (!asset)
+        return response.status(404).json({ error: "Sail image not found" });
+      response.set({
+        "Cache-Control": "public, max-age=300, immutable",
+        "Content-Type": asset.mimeType,
+        "Content-Length": String(asset.bytes.length),
+        "X-Content-Type-Options": "nosniff",
+      });
+      return response.send(asset.bytes);
+    });
+    app.use(((error, _request, response, next) => {
+      const type =
+        error && typeof error === "object" && "type" in error
+          ? error.type
+          : undefined;
+      if (type === "entity.too.large")
+        return response.status(413).json({
+          error: "The sail image exceeds the source byte limit.",
+          code: "source_too_large",
+        });
+      return next(error);
+    }) satisfies ErrorRequestHandler);
     app.get("/api/rooms/:roomCode/summary", (request, response) => {
       const roomCode = String(request.params.roomCode).trim().toUpperCase();
       const room = matchMaker.getLocalRoomById(roomCode) as
@@ -62,6 +124,7 @@ export default defineServer({
       if (!room) return response.status(404).json({ error: "Room not found" });
       return response.json(room.publicSummary());
     });
+    app.use(express.static(clientDist));
     if (serverConfig.playground_enabled) app.use("/playground", playground());
     app.use((req, res, next) => {
       if (

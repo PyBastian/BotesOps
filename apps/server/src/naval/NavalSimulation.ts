@@ -683,6 +683,7 @@ export function fireProjectile(
     boat.velocityX * Math.sin(boat.rotationY) +
     boat.velocityZ * Math.cos(boat.rotationY);
   room.broadcast(NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED, {
+    ownerSessionId: clientId,
     clientShotSequence,
     serverProjectileId: id,
     originX: projectile.x,

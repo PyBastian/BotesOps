@@ -36,6 +36,7 @@ import {
   type RoomRuntimeConfig,
 } from "@game/config";
 import { gameConfig } from "../config/serverConfig.js";
+import { sailAssetStore } from "../assets/sailAssets.js";
 import { RoomCodeService } from "./RoomCodeService.js";
 import {
   generateIslands,
@@ -131,6 +132,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
   // leave a small margin for ammo, trigger, and latency messages.
   maxMessagesPerSecond = 60;
   private codes?: RoomCodeService;
+  private readonly sailAssetRefs = new Map<string, string>();
   readonly navalRuntime: NavalRuntime = {
     inputs: new Map(),
     aimTargets: new Map(),
@@ -365,13 +367,36 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       ]!.compatible_ammunition_ids.includes(requestedAmmo.id)
         ? requestedAmmo.id
         : gameConfig.ammunition.default_ammunition_id;
+    const cosmeticProfile = { ...normalized.loadout.cosmeticProfile };
+    if (!gameConfig.workshop.enable_custom_colors) {
+      delete cosmeticProfile.hullColor;
+      delete cosmeticProfile.deckColor;
+      delete cosmeticProfile.weaponColor;
+    }
+    const sailCosmeticProfile = {
+      ...normalized.loadout.sailCosmeticProfile,
+    };
+    if (!gameConfig.workshop.enable_custom_colors) {
+      delete sailCosmeticProfile.sailColor;
+      delete sailCosmeticProfile.ropeColor;
+    }
+    const requestedCustomSail = sailCosmeticProfile.customSail;
+    const missingCustomSail = Boolean(
+      requestedCustomSail &&
+        (!gameConfig.workshop.enable_custom_sail_upload ||
+          !sailAssetStore.has(requestedCustomSail.assetId)),
+    );
+    if (missingCustomSail) delete sailCosmeticProfile.customSail;
     const loadout = {
       ...normalized.loadout,
       boatDefinitionId: boatId,
       weaponDefinitionId: weaponId,
       ammunitionDefinitionId: ammoId,
+      cosmeticProfile,
+      sailCosmeticProfile,
     };
-    const cosmetics = normalized.loadout.cosmeticProfile;
+    const cosmetics = loadout.cosmeticProfile;
+    const customSail = loadout.sailCosmeticProfile.customSail;
     const boatDefinition = gameConfig.boats.definitions[boatId]!;
     const boat = new PlayerState(),
       spawn = safeSpawn(
@@ -405,10 +430,26 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       hullPatternId: cosmetics.hullPatternId,
       emblemId: cosmetics.emblemId,
       weaponFinishId: cosmetics.weaponFinishId,
+      hullColor: cosmetics.hullColor ?? "",
+      deckColor: cosmetics.deckColor ?? "",
+      weaponColor: cosmetics.weaponColor ?? "",
       sailColorId: loadout.sailCosmeticProfile.sailColorId,
       sailPatternId: loadout.sailCosmeticProfile.sailPatternId,
       sailEmblemId: loadout.sailCosmeticProfile.sailEmblemId,
       ropeColorId: loadout.sailCosmeticProfile.ropeColorId,
+      sailColor: loadout.sailCosmeticProfile.sailColor ?? "",
+      ropeColor: loadout.sailCosmeticProfile.ropeColor ?? "",
+      customSailAssetId: customSail?.assetId ?? "",
+      customSailFit: customSail?.fit ?? "COVER",
+      customSailScale: customSail?.scale ?? 1,
+      customSailOffsetX: customSail?.offsetX ?? 0,
+      customSailOffsetY: customSail?.offsetY ?? 0,
+      customSailRotation: customSail?.rotation ?? 0,
+      customSailMirrorX: customSail?.mirrorX ?? false,
+      customSailMirrorY: customSail?.mirrorY ?? false,
+      customSailOpacity: customSail?.opacity ?? 1,
+      customSailTint: customSail?.tint ?? "",
+      customSailPreserveColors: customSail?.preserveColors ?? true,
       velocityX: 0,
       velocityY: 0,
       velocityZ: 0,
@@ -418,17 +459,25 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       grounded: false,
       inShallowWater: false,
     });
-    boat.color =
-      gameConfig.customization.hull_colors.find(
-        (color) => color.id === cosmetics.hullColorId,
-      )?.value ?? boat.color;
+    boat.color = cosmetics.hullColor
+      ? Number.parseInt(cosmetics.hullColor.slice(1), 16)
+      : (gameConfig.customization.hull_colors.find(
+          (color) => color.id === cosmetics.hullColorId,
+        )?.value ?? boat.color);
     this.state.players.set(client.sessionId, boat);
+    if (customSail && sailAssetStore.retain(customSail.assetId))
+      this.sailAssetRefs.set(client.sessionId, customSail.assetId);
     client.send(NAVAL_SERVER_MESSAGE.LOADOUT_SANITIZED, {
       changed:
         normalized.changed ||
         boatId !== normalized.loadout.boatDefinitionId ||
         weaponId !== normalized.loadout.weaponDefinitionId ||
-        ammoId !== normalized.loadout.ammunitionDefinitionId,
+        ammoId !== normalized.loadout.ammunitionDefinitionId ||
+        missingCustomSail ||
+        JSON.stringify(cosmeticProfile) !==
+          JSON.stringify(normalized.loadout.cosmeticProfile) ||
+        JSON.stringify(sailCosmeticProfile) !==
+          JSON.stringify(normalized.loadout.sailCosmeticProfile),
       loadout,
     });
     this.navalRuntime.invulnerableUntil.set(
@@ -472,6 +521,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
   }
   onLeave(client: Client) {
     this.state.players.delete(client.sessionId);
+    this.releaseSailAsset(client.sessionId);
     this.cancel(client.sessionId);
     this.navalRuntime.reloadUntil.delete(client.sessionId);
     this.navalRuntime.invulnerableUntil.delete(client.sessionId);
@@ -482,7 +532,15 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     this.navalRuntime.sailCooldownUntil.delete(client.sessionId);
   }
   async onDispose() {
+    for (const sessionId of this.sailAssetRefs.keys())
+      this.releaseSailAsset(sessionId);
     if (this.codes) await this.codes.release(this.roomId);
+  }
+  private releaseSailAsset(sessionId: string) {
+    const assetId = this.sailAssetRefs.get(sessionId);
+    if (!assetId) return;
+    sailAssetStore.release(assetId);
+    this.sailAssetRefs.delete(sessionId);
   }
   private cancel(id: string) {
     this.navalRuntime.inputs.delete(id);

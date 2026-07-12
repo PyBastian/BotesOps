@@ -723,18 +723,6 @@ progress::-webkit-progress-value {
   background: transparent;
   box-shadow: none;
 }
-.preset-field {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.preset-field legend {
-  margin-bottom: 0.32rem;
-  color: #bad0da;
-  font-size: 0.74rem;
-}
-.preset-choices,
 .sail-state-controls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1376,5 +1364,394 @@ progress::-webkit-progress-value {
   }
   .hud-top-left .connected {
     display: none;
+  }
+}
+
+/* Captain's Workshop 2.0 */
+.menu-panel:has(.menu-workshop:not([hidden])) {
+  width: min(620px, calc(100vw - 4rem));
+}
+.workshop-compact {
+  min-height: 0;
+  gap: 0.75rem;
+}
+.workshop-category-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.15rem 0 0.5rem;
+  background: linear-gradient(#07111cf7 75%, transparent);
+}
+.workshop-category-tab {
+  min-width: 0;
+  padding: 0.5rem 0.3rem;
+  border-color: transparent;
+  background: #0a1c29;
+  color: #9eb5c0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.workshop-category-tab[aria-selected="true"] {
+  border-color: #a77b63;
+  background: #7b2636cc;
+  color: #fff5e8;
+}
+.workshop-category-panels {
+  min-height: 22rem;
+}
+.workshop-category-panel {
+  display: grid;
+  gap: 0.72rem;
+}
+.workshop-category-panel[hidden] {
+  display: none;
+}
+.workshop-category-heading {
+  display: grid;
+  gap: 0.2rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid #8f744244;
+}
+.workshop-category-heading strong {
+  color: #e8e6df;
+  font:
+    700 1.05rem/1.1 Georgia,
+    serif;
+}
+.workshop-category-heading small {
+  color: var(--muted);
+  line-height: 1.4;
+}
+.workshop-sticky-actions {
+  grid-template-columns: 1fr 1fr 1fr;
+  position: sticky;
+  bottom: -1.25rem;
+  z-index: 3;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.75rem 1.25rem 1rem;
+  border-top: 1px solid #8f744244;
+  background: #07111cf7;
+}
+.workshop-save-status {
+  grid-column: 1 / -1;
+  min-height: 1em;
+  color: #9bb4c5;
+  font-size: 0.68rem;
+  text-align: right;
+}
+
+.color-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0.72rem;
+  border: 1px solid #385d6d;
+  border-radius: 0.65rem;
+  background: #091925b8;
+}
+.color-picker legend {
+  padding: 0 0.3rem;
+  color: #d7d0bd;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.color-picker-workspace {
+  display: grid;
+  grid-template-columns: 2.5rem 3.2rem minmax(7rem, 1fr) minmax(7.2rem, 0.85fr);
+  align-items: end;
+  gap: 0.45rem;
+}
+.color-picker-preview {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid #f5e6c277;
+  border-radius: 0.45rem;
+  background: var(--selected-color);
+  box-shadow: inset 0 0 0 1px #0004;
+}
+.color-native-sv {
+  width: 3.2rem;
+  height: 2.5rem;
+  padding: 0.12rem;
+  border: 1px solid #477b8d;
+  border-radius: 0.4rem;
+  background: #07111c;
+  cursor: pointer;
+}
+.color-hue,
+.color-hex {
+  display: grid;
+  gap: 0.28rem;
+  color: #9eb5c0;
+  font-size: 0.65rem;
+}
+.color-hue input {
+  width: 100%;
+  accent-color: #7b2636;
+  background: linear-gradient(90deg, #f33, #ff3, #3f3, #3ff, #33f, #f3f, #f33);
+}
+.color-hex input {
+  min-width: 0;
+  padding: 0.52rem 0.55rem;
+  border: 1px solid #385d6d;
+  border-radius: 0.4rem;
+  background: #07111c;
+  color: #e8e6df;
+  font:
+    700 0.75rem/1 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+}
+.color-hex input[aria-invalid="true"] {
+  border-color: var(--warning-red);
+}
+.color-readout {
+  grid-column: 3 / -1;
+  color: #8fa8b4;
+  font:
+    0.62rem/1.35 ui-monospace,
+    monospace;
+}
+.color-error {
+  display: block;
+  min-height: 1em;
+  margin-top: 0.25rem;
+  color: #f0a4aa;
+  font-size: 0.64rem;
+}
+.color-actions,
+.color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  margin-top: 0.42rem;
+}
+.color-actions button {
+  padding: 0.35rem 0.48rem;
+  background: #0b2231;
+  font-size: 0.64rem;
+}
+.color-swatch {
+  width: 1.55rem;
+  height: 1.55rem;
+  overflow: hidden;
+  padding: 0;
+  border-color: #d7d0bd55;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: transparent;
+}
+.color-swatch:hover:not(:disabled) {
+  background: var(--swatch);
+  box-shadow: 0 0 0 2px #68a7b7;
+}
+.color-recent:empty {
+  display: none;
+}
+.compact-color-picker {
+  margin-top: 0.2rem;
+}
+
+.custom-sail-upload {
+  display: grid;
+  gap: 0.55rem;
+  padding-top: 0.2rem;
+}
+.custom-sail-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.custom-sail-heading strong {
+  color: #d7d0bd;
+  font-size: 0.78rem;
+}
+.custom-sail-heading small {
+  color: #8fa8b4;
+  font-size: 0.62rem;
+  text-align: right;
+}
+.sail-drop-zone {
+  display: grid;
+  min-height: 3.2rem;
+  place-items: center;
+  padding: 0.65rem;
+  border: 1px dashed #477b8d;
+  border-radius: 0.6rem;
+  background: #0a22317a;
+  color: #bad0da;
+  font-size: 0.72rem;
+  text-align: center;
+  cursor: pointer;
+}
+.sail-drop-zone.dragging,
+.sail-drop-zone:focus-visible {
+  border-color: #68a7b7;
+  background: #15394b;
+  outline: 2px solid #68a7b7;
+  outline-offset: 2px;
+}
+.sail-image-preview {
+  position: relative;
+  width: min(15rem, 100%);
+  aspect-ratio: 4 / 3;
+  justify-self: center;
+  overflow: hidden;
+  border: 1px solid #8f744277;
+  border-radius: 0.35rem 0.9rem 0.35rem 0.9rem;
+  background:
+    linear-gradient(135deg, #ffffff0b 25%, transparent 25%) 0 0 / 16px 16px,
+    #0a1a27;
+}
+.sail-image-preview img {
+  width: 100%;
+  height: 100%;
+  transform-origin: center;
+}
+.sail-image-preview.tinted::after {
+  position: absolute;
+  inset: 0;
+  background: var(--sail-image-tint);
+  content: "";
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.sail-image-metadata {
+  color: #8fa8b4;
+  font:
+    0.62rem/1.35 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.sail-upload-status {
+  min-height: 1em;
+  margin: 0;
+  color: #86efac;
+  font-size: 0.68rem;
+}
+.sail-upload-status.error {
+  color: #f0a4aa;
+}
+.custom-sail-upload.loading .sail-drop-zone {
+  opacity: 0.65;
+  cursor: progress;
+}
+.sail-image-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 0.65rem;
+}
+.sail-image-controls > .workshop-field,
+.sail-image-controls > .compact-color-picker {
+  grid-column: 1 / -1;
+}
+.sail-image-controls.disabled {
+  opacity: 0.62;
+}
+.sail-adjustment {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.18rem 0.4rem;
+  color: #9eb5c0;
+  font-size: 0.66rem;
+}
+.sail-adjustment input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #7b2636;
+}
+.sail-adjustment output {
+  color: #d7d0bd;
+  font:
+    0.62rem/1 ui-monospace,
+    monospace;
+}
+.sail-check {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: #bad0da;
+  font-size: 0.7rem;
+}
+.sail-check input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #7b2636;
+}
+.sail-upload-actions,
+.preview-workshop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.sail-upload-actions button,
+.preview-workshop-actions button {
+  padding: 0.42rem 0.58rem;
+  background: #0b2231;
+  font-size: 0.68rem;
+}
+.preview-condition-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.compact-sail-controls {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.workshop-stats {
+  display: grid;
+  gap: 0.45rem;
+}
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 620px) {
+  .menu-panel:has(.menu-workshop:not([hidden])) {
+    width: auto;
+  }
+  .workshop-category-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .workshop-category-tab {
+    min-width: 5.4rem;
+  }
+  .color-picker-workspace {
+    grid-template-columns: 2.5rem 3.2rem minmax(0, 1fr);
+  }
+  .color-hex {
+    grid-column: 1 / -1;
+  }
+  .color-readout {
+    grid-column: 1 / -1;
+  }
+  .sail-image-controls,
+  .preview-condition-grid {
+    grid-template-columns: 1fr;
+  }
+  .sail-image-controls > * {
+    grid-column: 1;
+  }
+  .compact-sail-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+  .workshop-sticky-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .workshop-sticky-actions .primary-action {
+    grid-column: 1 / -1;
   }
 }

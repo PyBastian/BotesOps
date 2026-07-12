@@ -15,7 +15,8 @@
     "@game/protocol": "workspace:*",
     "colyseus": "0.17.10",
     "dotenv": "17.2.0",
-    "express": "5.1.0"
+    "express": "5.1.0",
+    "sharp": "0.34.5"
   },
   "devDependencies": {
     "@types/express": "5.0.3",

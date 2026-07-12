@@ -62,6 +62,8 @@ export class GameSession {
   private targetHits = 0;
   private waterImpacts = 0;
   private islandImpacts = 0;
+  private ambientAudioAccumulator = 0;
+  private readonly reducedMotion: boolean;
   private readonly publicConfig?: PublicGameConfig;
   constructor(
     room: Room<WorldState>,
@@ -74,6 +76,7 @@ export class GameSession {
   ) {
     this.room = room;
     this.publicConfig = publicConfig;
+    this.reducedMotion = profile?.accessibilitySettings.reducedMotion ?? false;
     this.prediction = new BoatPrediction(publicConfig);
     this.renderer = new WorldRenderer(
       container,
@@ -82,6 +85,7 @@ export class GameSession {
       publicConfig,
       profile?.graphicsSettings,
     );
+    this.renderer.camera.setReducedMotion(this.reducedMotion);
     this.loading = new LoadingOverlay();
     this.input = new BoatInputManager(
       this.renderer.renderer.domElement,
@@ -91,6 +95,17 @@ export class GameSession {
     this.weapon = new WeaponTriggerController((action) =>
       this.sendTrigger(action),
     );
+    if (publicConfig) {
+      this.audio.setMaximumSimultaneousSounds(
+        publicConfig.audio.maximumSimultaneousSounds,
+      );
+      this.audio.setRandomization(
+        publicConfig.audio.pitchVariation,
+        publicConfig.audio.volumeVariation,
+      );
+      this.audio.setSpatialAttenuation(publicConfig.audio.spatialAttenuation);
+      if (!publicConfig.audio.enabled) this.audio.setMasterVolume(0);
+    }
     this.hud = new GameHud(name, room.roomId, leave);
     this.minimap = new MinimapView(
       room.state,
@@ -100,7 +115,9 @@ export class GameSession {
     );
     if (profile) {
       this.audio.setMasterVolume(
-        profile.audioSettings.muted ? 0 : profile.audioSettings.masterVolume,
+        profile.audioSettings.muted || publicConfig?.audio.enabled === false
+          ? 0
+          : profile.audioSettings.masterVolume,
       );
       this.audio.setEffectsVolume(profile.audioSettings.effectsVolume);
       this.audio.setUiVolume(profile.audioSettings.uiVolume);
@@ -118,6 +135,9 @@ export class GameSession {
     );
     const unlockAudio = () => this.audio.unlock();
     container.addEventListener("pointerdown", unlockAudio, { once: true });
+    this.disposers.push(() =>
+      container.removeEventListener("pointerdown", unlockAudio),
+    );
     void this.renderer.initialAssetsReady.then(() => this.loading.finish());
     this.attach();
     this.input.enabled = true;
@@ -143,6 +163,7 @@ export class GameSession {
       drop = () => {
         this.input.enabled = false;
         this.weapon.cancel();
+        this.renderer.entities.setLocalCharge(0, "HIDDEN");
         this.overlay.show("Connection interrupted — reconnecting…");
       },
       reconnect = () => {
@@ -194,12 +215,26 @@ export class GameSession {
       this.room.onMessage(
         NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED,
         (e: ShotAcceptedMessage) => {
-          if (e.clientShotSequence === this.weapon.shotSequence) {
+          this.renderer.entities.fire(e.ownerSessionId);
+          const firingBoat = this.room.state.players.get(e.ownerSessionId);
+          this.playSpatial(
+            "cannon-support",
+            firingBoat?.x ?? e.originX,
+            firingBoat?.z ?? e.originZ,
+          );
+          if (
+            e.ownerSessionId === this.room.sessionId &&
+            e.clientShotSequence === this.weapon.shotSequence
+          ) {
             const boat = this.room.state.players.get(this.room.sessionId);
             if (boat)
               this.weapon.accepted(boat.ammoId as "STANDARD" | "EXPLOSIVE");
-            this.renderer.entities.fire(this.room.sessionId);
-            this.audio.play("cannon-support");
+            this.renderer.camera.kick(
+              this.publicConfig?.combat.cameraKick ?? 1.2,
+              this.publicConfig?.combat.shakeStrength ?? 0.22,
+            );
+            if (!this.reducedMotion && "vibrate" in navigator)
+              navigator.vibrate?.(24);
           }
         },
       ),
@@ -214,7 +249,7 @@ export class GameSession {
             this.waterImpacts,
             this.islandImpacts,
           ),
-          this.audio.play("water-impact")
+          this.playSpatial("water-impact", e.x, e.z)
         ),
       ),
       this.room.onMessage(
@@ -227,7 +262,7 @@ export class GameSession {
             this.waterImpacts,
             this.islandImpacts,
           ),
-          this.audio.play("heavy-impact")
+          this.playSpatial("rock-impact", e.x, e.z)
         ),
       ),
       this.room.onMessage(
@@ -246,8 +281,26 @@ export class GameSession {
         NAVAL_SERVER_MESSAGE.EXPLOSION,
         (e: { x: number; y: number; z: number }) => (
           this.renderer.impact(e.x, e.y, e.z, 0xff6b22),
-          this.audio.play("heavy-impact")
+          this.playSpatial("explosive-hit", e.x, e.z)
         ),
+      ),
+      this.room.onMessage(
+        NAVAL_SERVER_MESSAGE.BOAT_DAMAGED,
+        (event: { boatId: string }) => {
+          const boat = this.room.state.players.get(event.boatId);
+          if (!boat) return;
+          this.renderer.impact(boat.x, boat.y + 0.7, boat.z, 0xe0a06b);
+          this.playSpatial("wood-impact", boat.x, boat.z);
+        },
+      ),
+      this.room.onMessage(
+        NAVAL_SERVER_MESSAGE.BOAT_DESTROYED,
+        (event: { boatId: string }) => {
+          const boat = this.room.state.players.get(event.boatId);
+          if (!boat) return;
+          this.renderer.impact(boat.x, boat.y + 0.9, boat.z, 0xff6b22);
+          this.playSpatial("explosive-hit", boat.x, boat.z);
+        },
       ),
       this.room.onMessage(
         SERVER_MESSAGE.LATENCY_REPLY,
@@ -263,6 +316,7 @@ export class GameSession {
     this.sendAccumulator += dt;
     this.aimAccumulator += dt;
     this.probeAccumulator += dt;
+    this.ambientAudioAccumulator += dt;
     const controls = this.input.snapshot();
     if (controls.recover) {
       this.recoveryHeld += dt;
@@ -326,6 +380,34 @@ export class GameSession {
     }
     const local = this.room.state.players.get(this.room.sessionId);
     if (local) {
+      if (this.ambientAudioAccumulator >= 1.8) {
+        this.ambientAudioAccumulator = 0;
+        const relativeWind = Math.atan2(
+          Math.sin(
+            Math.atan2(
+              this.room.state.wind.directionX,
+              this.room.state.wind.directionZ,
+            ) - local.rotationY,
+          ),
+          Math.cos(
+            Math.atan2(
+              this.room.state.wind.directionX,
+              this.room.state.wind.directionZ,
+            ) - local.rotationY,
+          ),
+        );
+        if (local.sailDeployment > 0.2 && Math.abs(relativeWind) > 2.35)
+          this.playSpatial("sail-flutter", local.x, local.z);
+        else if (Math.abs(local.rowingForce) > 0.8)
+          this.playSpatial("rowing", local.x, local.z);
+        else if (
+          this.room.state.wind.speed * this.room.state.wind.gustMultiplier >
+          8
+        )
+          this.audio.play("strong-wind");
+        else if (this.room.state.turbulence > 0.55 && local.linearSpeed > 3)
+          this.playSpatial("wave-hull", local.x, local.z);
+      }
       this.renderer.entities.setPredicted(
         this.room.sessionId,
         this.prediction.rendered,
@@ -343,6 +425,15 @@ export class GameSession {
         controls.secondaryPressed,
       );
       const aimState = this.cursorState(local);
+      this.renderer.entities.setLocalCharge(
+        this.weapon.charge,
+        this.weapon.reloading
+          ? "RELOADING"
+          : this.weapon.charging
+            ? "CHARGING"
+            : "HIDDEN",
+        this.reducedMotion,
+      );
       if (this.aimPoint)
         this.renderer.updateAim(
           this.aimPoint,
@@ -400,7 +491,7 @@ export class GameSession {
           assets: render,
         });
       }
-    }
+    } else this.renderer.entities.setLocalCharge(0, "HIDDEN");
     this.renderer.render(dt, this.room.state.simulationTime);
   }
 
@@ -415,6 +506,20 @@ export class GameSession {
       seaState?.amplitudeMultiplier ?? 1,
       seaState?.speedMultiplier ?? 1,
     );
+  }
+
+  private playSpatial(id: string, x: number, z: number) {
+    const listener = this.room.state.players.get(this.room.sessionId);
+    if (!listener) return this.audio.play(id);
+    const dx = x - listener.x;
+    const dz = z - listener.z;
+    const rightX = Math.cos(listener.rotationY);
+    const rightZ = -Math.sin(listener.rotationY);
+    const distance = Math.hypot(dx, dz);
+    this.audio.play(id, "effect", {
+      distance,
+      pan: distance > 0 ? (dx * rightX + dz * rightZ) / distance : 0,
+    });
   }
   private sendTrigger(action: TriggerAction) {
     const message = {

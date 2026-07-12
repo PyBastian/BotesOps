@@ -231,6 +231,18 @@ const configSchemaBase = z
       .object({
         name: z.enum(["development", "production", "test"]),
         production: z.boolean(),
+        boundary_coastline_width: positive,
+        coastline_variation: nonNegative,
+        beach_width: nonNegative,
+        wet_sand_width: nonNegative,
+        shallow_water_width: nonNegative,
+        outer_land_height: nonNegative,
+        atmospheric_fade_distance: positive,
+        island_height_scale: nonNegative,
+        island_slope: positive,
+        terrain_noise: nonNegative,
+        vegetation_density: z.number().min(0).max(1),
+        rock_density: z.number().min(0).max(1),
       })
       .strict(),
     server: z
@@ -350,9 +362,46 @@ const configSchemaBase = z
             deep_color: hexColor,
             shallow_color: hexColor,
             horizon_color: hexColor,
+            absorption: nonNegative,
+            transparency: z.number().min(0).max(1),
+            fresnel_strength: nonNegative,
+            refraction_strength: nonNegative,
+            sun_reflection: nonNegative,
+            crest_foam: nonNegative,
+            shoreline_foam: nonNegative,
+            caustic_intensity: nonNegative,
+            seabed_depth: positive,
+            seabed_shallow_color: hexColor,
+            seabed_deep_color: hexColor,
             target_geometry_segments: z.number().int().positive(),
           })
           .strict(),
+      })
+      .strict(),
+    sky: z
+      .object({
+        zenith_color: hexColor,
+        horizon_color: hexColor,
+        sun_color: hexColor,
+        sun_elevation: finite,
+        cloud_coverage: z.number().min(0).max(1),
+        cloud_speed: nonNegative,
+        cloud_scale: positive,
+        cloud_shadow_strength: z.number().min(0).max(1),
+        storm_multiplier: nonNegative,
+      })
+      .strict(),
+    boat_visual: z
+      .object({
+        scale: positive,
+        waterline_offset: finite,
+        wake_strength: nonNegative,
+        spray_strength: nonNegative,
+        sail_billow: nonNegative,
+        sail_flutter: nonNegative,
+        sail_luff: nonNegative,
+        boom_limit_degrees: nonNegative,
+        cloth_subdivisions: z.number().int().positive(),
       })
       .strict(),
     menu_preview: menuPreviewSchema,
@@ -532,7 +581,58 @@ const configSchemaBase = z
       .object({
         enabled: z.boolean(),
         master_volume: z.number().min(0).max(1),
+        effects_volume: z.number().min(0).max(1),
+        ui_volume: z.number().min(0).max(1),
         spatial_audio: z.boolean(),
+        pitch_variation: z.number().min(0).max(1),
+        volume_variation: z.number().min(0).max(1),
+        maximum_simultaneous_sounds: z.number().int().positive(),
+        spatial_attenuation: nonNegative,
+      })
+      .strict(),
+    workshop: z
+      .object({
+        enable_custom_colors: z.boolean(),
+        enable_custom_sail_upload: z.boolean(),
+        allowed_file_formats: z
+          .array(z.enum(["image/png", "image/jpeg", "image/webp"]))
+          .min(1),
+        maximum_source_bytes: z.number().int().positive(),
+        maximum_processed_bytes: z.number().int().positive(),
+        maximum_dimensions: z.number().int().positive(),
+        output_dimensions: z.number().int().positive(),
+        thumbnail_dimensions: z.number().int().positive(),
+        available_fit_modes: z
+          .array(z.enum(["COVER", "CONTAIN", "STRETCH", "CENTER_CROP"]))
+          .min(1),
+        recent_color_count: z.number().int().nonnegative(),
+        enable_eyedropper: z.boolean(),
+      })
+      .strict(),
+    upload_server: z
+      .object({
+        upload_rate_limit: z.number().int().positive(),
+        upload_rate_window_seconds: positive,
+        upload_count_limit: z.number().int().positive(),
+        asset_expiry_seconds: positive,
+        temporary_storage_cap_bytes: z.number().int().positive(),
+        maximum_concurrent_processing: z.number().int().positive(),
+        cleanup_interval_seconds: positive,
+      })
+      .strict(),
+    combat: z
+      .object({
+        trajectory_segments: z.number().int().positive(),
+        trajectory_animation_speed: nonNegative,
+        charge_indicator_size: positive,
+        charge_indicator_position: z
+          .object({ x: finite, y: finite, z: finite })
+          .strict(),
+        camera_kick: nonNegative,
+        shake_strength: nonNegative,
+        particle_counts: z.record(z.number().int().nonnegative()),
+        trail_lifetime: nonNegative,
+        explosion_intensity: nonNegative,
       })
       .strict(),
     ui: z
@@ -826,6 +926,24 @@ export const gameConfigSchema = configSchemaBase.superRefine((config, ctx) => {
     issue(
       ["rendering", "default_quality"],
       "Default graphics quality does not exist",
+    );
+  if (config.workshop.output_dimensions > config.workshop.maximum_dimensions)
+    issue(
+      ["workshop", "output_dimensions"],
+      "Processed sail dimensions cannot exceed decoded dimensions",
+    );
+  if (config.workshop.thumbnail_dimensions > config.workshop.output_dimensions)
+    issue(
+      ["workshop", "thumbnail_dimensions"],
+      "Sail thumbnail dimensions cannot exceed output dimensions",
+    );
+  if (
+    config.upload_server.temporary_storage_cap_bytes <
+    config.workshop.maximum_processed_bytes
+  )
+    issue(
+      ["upload_server", "temporary_storage_cap_bytes"],
+      "Temporary storage must fit at least one processed sail image",
     );
   if (config.damage.minimum > config.damage.maximum)
     issue(
@@ -1952,6 +2070,20 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
       aimSendRateHz: config.networking.aim_send_rate_hz,
       interpolationDelayMs: config.networking.interpolation_delay_ms,
     },
+    environment: {
+      boundaryCoastlineWidth: config.environment.boundary_coastline_width,
+      coastlineVariation: config.environment.coastline_variation,
+      beachWidth: config.environment.beach_width,
+      wetSandWidth: config.environment.wet_sand_width,
+      shallowWaterWidth: config.environment.shallow_water_width,
+      outerLandHeight: config.environment.outer_land_height,
+      atmosphericFadeDistance: config.environment.atmospheric_fade_distance,
+      islandHeightScale: config.environment.island_height_scale,
+      islandSlope: config.environment.island_slope,
+      terrainNoise: config.environment.terrain_noise,
+      vegetationDensity: config.environment.vegetation_density,
+      rockDensity: config.environment.rock_density,
+    },
     map: {
       minimumSize: config.map.min_size,
       maximumSize: config.map.max_size,
@@ -1989,8 +2121,41 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
         deepColor: config.ocean.visual.deep_color,
         shallowColor: config.ocean.visual.shallow_color,
         horizonColor: config.ocean.visual.horizon_color,
+        absorption: config.ocean.visual.absorption,
+        transparency: config.ocean.visual.transparency,
+        fresnelStrength: config.ocean.visual.fresnel_strength,
+        refractionStrength: config.ocean.visual.refraction_strength,
+        sunReflection: config.ocean.visual.sun_reflection,
+        crestFoam: config.ocean.visual.crest_foam,
+        shorelineFoam: config.ocean.visual.shoreline_foam,
+        causticIntensity: config.ocean.visual.caustic_intensity,
+        seabedDepth: config.ocean.visual.seabed_depth,
+        seabedShallowColor: config.ocean.visual.seabed_shallow_color,
+        seabedDeepColor: config.ocean.visual.seabed_deep_color,
         targetGeometrySegments: config.ocean.visual.target_geometry_segments,
       },
+    },
+    sky: {
+      zenithColor: config.sky.zenith_color,
+      horizonColor: config.sky.horizon_color,
+      sunColor: config.sky.sun_color,
+      sunElevation: config.sky.sun_elevation,
+      cloudCoverage: config.sky.cloud_coverage,
+      cloudSpeed: config.sky.cloud_speed,
+      cloudScale: config.sky.cloud_scale,
+      cloudShadowStrength: config.sky.cloud_shadow_strength,
+      stormMultiplier: config.sky.storm_multiplier,
+    },
+    boatVisual: {
+      scale: config.boat_visual.scale,
+      waterlineOffset: config.boat_visual.waterline_offset,
+      wakeStrength: config.boat_visual.wake_strength,
+      sprayStrength: config.boat_visual.spray_strength,
+      sailBillow: config.boat_visual.sail_billow,
+      sailFlutter: config.boat_visual.sail_flutter,
+      sailLuff: config.boat_visual.sail_luff,
+      boomLimitDegrees: config.boat_visual.boom_limit_degrees,
+      clothSubdivisions: config.boat_visual.cloth_subdivisions,
     },
     menuPreview: {
       enabled: config.menu_preview.enabled,
@@ -2085,7 +2250,48 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
     audio: {
       enabled: config.audio.enabled,
       masterVolume: config.audio.master_volume,
+      effectsVolume: config.audio.effects_volume,
+      uiVolume: config.audio.ui_volume,
       spatialAudio: config.audio.spatial_audio,
+      pitchVariation: config.audio.pitch_variation,
+      volumeVariation: config.audio.volume_variation,
+      maximumSimultaneousSounds: config.audio.maximum_simultaneous_sounds,
+      spatialAttenuation: config.audio.spatial_attenuation,
+    },
+    workshop: {
+      enableCustomColors: config.workshop.enable_custom_colors,
+      enableCustomSailUpload: config.workshop.enable_custom_sail_upload,
+      allowedFileFormats: [...config.workshop.allowed_file_formats],
+      maximumSourceBytes: config.workshop.maximum_source_bytes,
+      maximumProcessedBytes: config.workshop.maximum_processed_bytes,
+      maximumDimensions: config.workshop.maximum_dimensions,
+      outputDimensions: config.workshop.output_dimensions,
+      thumbnailDimensions: config.workshop.thumbnail_dimensions,
+      availableFitModes: [...config.workshop.available_fit_modes],
+      recentColorCount: config.workshop.recent_color_count,
+      enableEyedropper: config.workshop.enable_eyedropper,
+    },
+    uploadServer: {
+      uploadRateLimit: config.upload_server.upload_rate_limit,
+      uploadRateWindowSeconds: config.upload_server.upload_rate_window_seconds,
+      uploadCountLimit: config.upload_server.upload_count_limit,
+      assetExpirySeconds: config.upload_server.asset_expiry_seconds,
+      temporaryStorageCapBytes:
+        config.upload_server.temporary_storage_cap_bytes,
+      maximumConcurrentProcessing:
+        config.upload_server.maximum_concurrent_processing,
+      cleanupIntervalSeconds: config.upload_server.cleanup_interval_seconds,
+    },
+    combat: {
+      trajectorySegments: config.combat.trajectory_segments,
+      trajectoryAnimationSpeed: config.combat.trajectory_animation_speed,
+      chargeIndicatorSize: config.combat.charge_indicator_size,
+      chargeIndicatorPosition: { ...config.combat.charge_indicator_position },
+      cameraKick: config.combat.camera_kick,
+      shakeStrength: config.combat.shake_strength,
+      particleCounts: { ...config.combat.particle_counts },
+      trailLifetime: config.combat.trail_lifetime,
+      explosionIntensity: config.combat.explosion_intensity,
     },
     ui: { ...config.ui },
     customization: {

@@ -95,6 +95,10 @@ export class MenuScene {
     this.preview?.resetCamera();
   }
 
+  setPreviewAutoRotation(value: boolean) {
+    this.preview?.setAutoRotation(value);
+  }
+
   resetPreviewPosition() {
     this.preview?.resetPosition();
   }

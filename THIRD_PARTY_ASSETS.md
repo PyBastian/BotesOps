@@ -23,3 +23,18 @@ boat and maritime props; both publish their assets under CC0. No unverified
 texture mirror or runtime hotlink was added. Boat wood grain, deck wear, and
 sail cloth use local procedural textures so the game has a safe visual fallback
 when optional assets are unavailable.
+
+## Tidefire 2.0 audio layering
+
+The upgraded audio mixer does not introduce new sound binaries. It layers and
+pitch/volume-varies the already inventoried CC0 files from Kenney's UI Audio,
+Interface Sounds, and Impact Sounds packs. Cannon, rock, wood, water, sand,
+explosive, sail, rope, wind, wave, rowing, confirmation, and upload-feedback
+sound IDs are runtime combinations or variations of those local files. The
+processed files and SHA-256 records remain unchanged in `assets-manifest.json`.
+
+Player-uploaded sail images are user-provided ephemeral content, not bundled
+third-party project assets. The client accepts only PNG, JPEG, and WebP, decodes
+and re-encodes pixels to strip metadata, then sends the sanitized result to the
+same-origin temporary sail-asset endpoint. Tidefire does not claim a license for
+player-uploaded content.

@@ -10,7 +10,7 @@ describe("player profile settings", () => {
       loadout: structuredClone(DEFAULT_PLAYER_LOADOUT),
       audioSettings: { masterVolume: 0.4 },
     });
-    expect(profile.version).toBe(2);
+    expect(profile.version).toBe(3);
     expect(profile.displayName).toBe("The Cartographer");
     expect(profile.audioSettings.masterVolume).toBe(0.4);
     expect(profile.minimapSettings.orientation).toBe("HEADING_UP");
@@ -34,5 +34,38 @@ describe("player profile settings", () => {
       defaultPlayerProfile(),
     );
     expect(parsePlayerProfile(null)).toEqual(defaultPlayerProfile());
+  });
+
+  it("migrates custom colors and clamps custom sail transforms", () => {
+    const loadout = structuredClone(DEFAULT_PLAYER_LOADOUT);
+    Object.assign(loadout.cosmeticProfile, { hullColor: "#Aa1133" });
+    Object.assign(loadout.sailCosmeticProfile, {
+      sailColor: "javascript:bad",
+      customSail: {
+        assetId: "a".repeat(64),
+        fit: "COVER",
+        scale: 99,
+        offsetX: -99,
+        offsetY: 0,
+        rotation: 900,
+        mirrorX: false,
+        mirrorY: true,
+        opacity: 4,
+        preserveColors: true,
+      },
+    });
+    const profile = parsePlayerProfile({
+      ...defaultPlayerProfile(),
+      version: 2,
+      loadout,
+    });
+    expect(profile.loadout.cosmeticProfile.hullColor).toBe("#aa1133");
+    expect(profile.loadout.sailCosmeticProfile.sailColor).toBeUndefined();
+    expect(profile.loadout.sailCosmeticProfile.customSail).toMatchObject({
+      scale: 4,
+      offsetX: -1,
+      rotation: 180,
+      opacity: 1,
+    });
   });
 });
