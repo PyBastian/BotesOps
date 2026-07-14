@@ -1,4 +1,4 @@
-import { Callbacks, type Room } from "@colyseus/sdk";
+import type { Room } from "@colyseus/sdk";
 import type { PublicGameConfig } from "@game/config/public";
 import {
   CLIENT_INPUT_RATE,
@@ -6,14 +6,9 @@ import {
   BASIC_CANNON,
   CLIENT_MESSAGE,
   NAVAL_CLIENT_MESSAGE,
-  NAVAL_SERVER_MESSAGE,
-  SERVER_MESSAGE,
   type BoatInputMessage,
-  type LatencyReplyMessage,
   type WorldState,
   createOceanConfig,
-  type ShotAcceptedMessage,
-  validateBoatLandImpact,
 } from "@game/protocol";
 import { WorldRenderer } from "../rendering/WorldRenderer";
 import { BoatInputManager } from "../input/naval/BoatInputManager";
@@ -32,6 +27,7 @@ import {
   type LocalPlayerProfile,
 } from "../profile/PlayerProfile";
 import { MinimapView } from "../minimap/MinimapView";
+import { bindGameRoom } from "./bindGameRoom";
 import {
   WeaponTriggerController,
   type TriggerAction,
@@ -82,8 +78,10 @@ export class GameSession {
   private waterImpacts = 0;
   private islandImpacts = 0;
   private ambientAudioAccumulator = 0;
+  private lastFrameTimeMs = 0;
   private readonly reducedMotion: boolean;
   private readonly publicConfig?: PublicGameConfig;
+  private readonly sessionStartedAt = performance.now();
   private disposed = false;
   private initialized = false;
   private firstFrameReady = false;
@@ -202,6 +200,12 @@ export class GameSession {
     this.renderer.renderer.domElement.dataset.gameLoop = "running";
     await this.renderer.waitForFirstFrame();
     this.firstFrameReady = true;
+    const loadTimeMs = performance.now() - this.sessionStartedAt;
+    this.renderer.renderer.domElement.dataset.firstFrameMs =
+      loadTimeMs.toFixed(0);
+    this.renderer.renderer.domElement.dataset.loadTimeMs =
+      loadTimeMs.toFixed(0);
+    this.performance.markReady(loadTimeMs);
     this.loading.finish();
   }
   dispose() {
@@ -224,181 +228,53 @@ export class GameSession {
     this.renderer?.dispose();
   }
   private attach() {
-    const cb = Callbacks.get(this.room),
-      drop = () => {
-        this.input.enabled = false;
-        this.weapon.cancel();
-        this.renderer.entities.setLocalCharge(0, "HIDDEN");
-        this.overlay.show("Connection interrupted — reconnecting…");
+    bindGameRoom({
+      room: this.room,
+      input: this.input,
+      weapon: this.weapon,
+      renderer: this.renderer,
+      prediction: this.prediction,
+      hud: this.hud,
+      overlay: this.overlay,
+      diagnostics: this.diagnostics,
+      disposers: this.disposers,
+      publicConfig: this.publicConfig,
+      reducedMotion: this.reducedMotion,
+      playSpatial: (id, x, z) => this.playSpatial(id, x, z),
+      recordWaterImpact: () => {
+        this.waterImpacts++;
+        this.hud.setPlaygroundStats(
+          this.targetHits,
+          this.waterImpacts,
+          this.islandImpacts,
+        );
       },
-      reconnect = () => {
-        this.input.enabled = true;
-        this.overlay.hide();
-        const p = this.room.state.players.get(this.room.sessionId);
-        if (p) this.prediction.reset(p);
-      };
-    this.room.onDrop(drop);
-    this.room.onReconnect(reconnect);
-    this.disposers.push(
-      cb.onAdd("players", (p, id) => {
-        this.renderer.entities.add(id, p);
-        this.renderer.entities.update(id, p);
-        if (id === this.room.sessionId) this.prediction.reset(p);
-        this.hud.setCount(this.room.state.players.size);
-        this.disposers.push(
-          cb.onChange(p, () => {
-            this.renderer.entities.update(id, p);
-            if (id === this.room.sessionId)
-              this.prediction.reconcile(p, this.room.state);
-          }),
+      recordIslandImpact: () => {
+        this.islandImpacts++;
+        this.hud.setPlaygroundStats(
+          this.targetHits,
+          this.waterImpacts,
+          this.islandImpacts,
         );
-      }),
-      cb.onRemove("players", (_p, id) => {
-        this.renderer.entities.remove(id);
-        this.hud.setCount(this.room.state.players.size);
-      }),
-      cb.onAdd("projectiles", (p, id) => {
-        this.renderer.entities.addProjectile(id, p);
-        this.disposers.push(
-          cb.onChange(p, () => this.renderer.entities.updateProjectile(id, p)),
+      },
+      recordTargetHit: () => {
+        this.targetHits++;
+        this.hud.setPlaygroundStats(
+          this.targetHits,
+          this.waterImpacts,
+          this.islandImpacts,
         );
-      }),
-      cb.onRemove("projectiles", (_p, id) =>
-        this.renderer.entities.removeProjectile(id),
-      ),
-      cb.onAdd("targets", (target, id) => {
-        this.renderer.entities.addTarget(id, target);
-        this.disposers.push(
-          cb.onChange(target, () =>
-            this.renderer.entities.updateTarget(id, target),
-          ),
-        );
-      }),
-      cb.onRemove("targets", (_target, id) =>
-        this.renderer.entities.removeTarget(id),
-      ),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED,
-        (e: ShotAcceptedMessage) => {
-          this.renderer.entities.fire(e.ownerSessionId);
-          const firingBoat = this.room.state.players.get(e.ownerSessionId);
-          this.playSpatial(
-            "cannon-support",
-            firingBoat?.x ?? e.originX,
-            firingBoat?.z ?? e.originZ,
-          );
-          if (
-            e.ownerSessionId === this.room.sessionId &&
-            e.clientShotSequence === this.weapon.shotSequence
-          ) {
-            const boat = this.room.state.players.get(this.room.sessionId);
-            if (boat)
-              this.weapon.accepted(boat.ammoId as "STANDARD" | "EXPLOSIVE");
-            this.renderer.camera.kick(
-              this.publicConfig?.combat.cameraKick ?? 1.2,
-              this.publicConfig?.combat.shakeStrength ?? 0.22,
-            );
-            if (!this.reducedMotion && "vibrate" in navigator)
-              navigator.vibrate?.(24);
-          }
-        },
-      ),
-      this.room.onMessage(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, () => {}),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.WATER_IMPACT,
-        (e: { x: number; y: number; z: number }) => (
-          this.renderer.impact(e.x, e.y, e.z, 0xb9f7ff),
-          this.waterImpacts++,
-          this.hud.setPlaygroundStats(
-            this.targetHits,
-            this.waterImpacts,
-            this.islandImpacts,
-          ),
-          this.playSpatial("water-impact", e.x, e.z)
-        ),
-      ),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.LAND_IMPACT,
-        (e: { x: number; y: number; z: number }) => (
-          this.renderer.impact(e.x, e.y, e.z, 0x8b6846),
-          this.islandImpacts++,
-          this.hud.setPlaygroundStats(
-            this.targetHits,
-            this.waterImpacts,
-            this.islandImpacts,
-          ),
-          this.playSpatial("rock-impact", e.x, e.z)
-        ),
-      ),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.BOAT_LAND_IMPACT,
-        (raw: unknown) => {
-          const event = validateBoatLandImpact(raw);
-          if (!event) return;
-          this.renderer.impact(event.x, event.y, event.z, 0x8b6846);
-          this.islandImpacts++;
-          this.hud.setPlaygroundStats(
-            this.targetHits,
-            this.waterImpacts,
-            this.islandImpacts,
-          );
-          this.playSpatial("rock-impact", event.x, event.z);
-          if (event.boatId !== this.room.sessionId) return;
-          const multiplier =
-            this.publicConfig?.collisions.cameraShakeMultiplier ?? 0.12;
-          const shake = Math.min(0.45, event.impactSpeed * multiplier);
-          if (!this.reducedMotion) this.renderer.camera.kick(shake, shake);
-          if (event.damage > 0) this.hud.flashDamage();
-        },
-      ),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.TARGET_HIT,
-        (e: { x: number; y: number; z: number }) => {
-          this.targetHits++;
-          this.hud.setPlaygroundStats(
-            this.targetHits,
-            this.waterImpacts,
-            this.islandImpacts,
-          );
-          this.renderer.impact(e.x, e.y, e.z, 0xffc15a);
-        },
-      ),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.EXPLOSION,
-        (e: { x: number; y: number; z: number }) => (
-          this.renderer.impact(e.x, e.y, e.z, 0xff6b22),
-          this.playSpatial("explosive-hit", e.x, e.z)
-        ),
-      ),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.BOAT_DAMAGED,
-        (event: { boatId: string }) => {
-          const boat = this.room.state.players.get(event.boatId);
-          if (!boat) return;
-          this.renderer.impact(boat.x, boat.y + 0.7, boat.z, 0xe0a06b);
-          this.playSpatial("wood-impact", boat.x, boat.z);
-        },
-      ),
-      this.room.onMessage(
-        NAVAL_SERVER_MESSAGE.BOAT_DESTROYED,
-        (event: { boatId: string }) => {
-          const boat = this.room.state.players.get(event.boatId);
-          if (!boat) return;
-          this.renderer.impact(boat.x, boat.y + 0.9, boat.z, 0xff6b22);
-          this.playSpatial("explosive-hit", boat.x, boat.z);
-        },
-      ),
-      this.room.onMessage(
-        SERVER_MESSAGE.LATENCY_REPLY,
-        (e: LatencyReplyMessage) => this.diagnostics.receive(e.nonce),
-      ),
-      () => this.room.onDrop.remove(drop),
-      () => this.room.onReconnect.remove(reconnect),
-    );
+      },
+    });
   }
   private update(dt: number) {
+    const startedAt = performance.now();
     this.loading.update(this.renderer.assets.progress());
-    this.performance.update(dt, this.diagnostics.rtt);
+    this.performance.update(
+      dt,
+      this.diagnostics.rtt,
+      this.room.state.players.size,
+    );
     this.debugAccumulator += dt;
     this.sendAccumulator += dt;
     this.aimAccumulator += dt;
@@ -498,7 +374,6 @@ export class GameSession {
       this.renderer.entities.setPredicted(
         this.room.sessionId,
         this.prediction.rendered,
-        local,
       );
       this.renderer.camera.follow(
         this.prediction.rendered.x,
@@ -527,6 +402,7 @@ export class GameSession {
           aimState,
           local,
           this.weapon.charge,
+          dt,
         );
       const half = this.room.state.mapSize / 2,
         border = Math.max(Math.abs(local.x), Math.abs(local.z)) > half - 10;
@@ -575,11 +451,12 @@ export class GameSession {
             local.x - this.prediction.rendered.x,
             local.z - this.prediction.rendered.z,
           ),
-          assets: render,
+          assets: { ...render, frameMs: this.lastFrameTimeMs },
         });
       }
     } else this.renderer.entities.setLocalCharge(0, "HIDDEN");
     this.renderer.render(dt, this.room.state.simulationTime);
+    this.lastFrameTimeMs = performance.now() - startedAt;
   }
 
   private createOceanConfig() {

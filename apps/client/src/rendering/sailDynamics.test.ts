@@ -14,7 +14,10 @@ describe("visual sail dynamics", () => {
   });
 
   it("billows by deployment and luffs in weak wind", () => {
-    const useful = sailResponse({ x: 0, z: 8, speed: 8, relativeAngle: 0 }, 0.5);
+    const useful = sailResponse(
+      { x: 0, z: 8, speed: 8, relativeAngle: 0 },
+      0.5,
+    );
     const calm = sailResponse({ x: 0, z: 1, speed: 1, relativeAngle: 0 }, 1);
     expect(useful.billow).toBeCloseTo(0.068);
     expect(calm.luff).toBe(true);

@@ -1,0 +1,206 @@
+import type { Client } from "colyseus";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createOceanConfig,
+  NAVAL_SERVER_MESSAGE,
+  PlayerState,
+  WorldState,
+  type ConnectionOptions,
+} from "@game/protocol";
+import {
+  createRoomConfig,
+  toRuntimeRowingDefinition,
+  toRuntimeSailingDefinition,
+  toRuntimeWindDefinition,
+} from "@game/config";
+import { gameConfig } from "../src/config/serverConfig.js";
+import {
+  fireProjectile,
+  simulateNaval,
+  type NavalRuntime,
+} from "../src/naval/NavalSimulation.js";
+import { WorldRoom } from "../src/rooms/WorldRoom.js";
+
+function createRuntime(): NavalRuntime {
+  return {
+    inputs: new Map(),
+    aimTargets: new Map(),
+    triggerStarted: new Map(),
+    lastShotSequence: new Map(),
+    reloadUntil: new Map(),
+    invulnerableUntil: new Map(),
+    collisionCooldown: new Map(),
+    environmentDamageCooldown: new Map(),
+    recoveryUntil: new Map(),
+    projectileCounter: 0,
+    sailSequences: new Map(),
+    sailCooldownUntil: new Map(),
+  };
+}
+
+function createRoomHarness() {
+  const roomConfig = createRoomConfig(gameConfig, {});
+  const runtimeWind = toRuntimeWindDefinition(gameConfig);
+  const windDefinition = {
+    enabled: runtimeWind.enabled,
+    preset: runtimeWind.presets[roomConfig.wind.preset]!,
+    seed: runtimeWind.seed ^ roomConfig.ocean.seed,
+    baseDirectionDeg: runtimeWind.baseDirectionDeg,
+    directionMode: roomConfig.wind.direction_mode,
+  };
+  const oceanConfig = createOceanConfig(
+    roomConfig.ocean.seed,
+    roomConfig.ocean.turbulence,
+    {
+      seaLevel: gameConfig.ocean.physics.sea_level,
+      components: gameConfig.ocean.physics.components.map((component) => ({
+        directionX: component.direction_x,
+        directionZ: component.direction_z,
+        amplitude: component.amplitude,
+        wavelength: component.wavelength,
+        speed: component.speed,
+        steepness: component.steepness,
+        phase: component.phase,
+      })),
+    },
+    roomConfig.ocean.amplitude_multiplier,
+    roomConfig.ocean.speed_multiplier,
+  );
+  const state = new WorldState();
+  Object.assign(state, {
+    mapSize: roomConfig.map.size,
+    worldWidth: roomConfig.map.size,
+    worldDepth: roomConfig.map.size,
+    turbulence: roomConfig.ocean.turbulence,
+    mapSeed: roomConfig.ocean.seed,
+    oceanSeed: roomConfig.ocean.seed,
+    serverTickRateHz: roomConfig.server.tick_rate_hz,
+    serverPatchRateMs: roomConfig.server.patch_rate_ms,
+    windPreset: roomConfig.wind.preset,
+  });
+  const broadcast = vi.fn();
+  return {
+    state,
+    navalRuntime: createRuntime(),
+    roomConfig,
+    oceanConfig,
+    windDefinition,
+    sailingDefinition: toRuntimeSailingDefinition(gameConfig),
+    rowingDefinition: toRuntimeRowingDefinition(gameConfig),
+    broadcast,
+    clients: { getById: vi.fn() },
+  } as unknown as WorldRoom;
+}
+
+function createBoat(id: string) {
+  const boat = new PlayerState();
+  Object.assign(boat, {
+    id,
+    displayName: id,
+    x: 0,
+    y: 0.5,
+    z: 0,
+    alive: true,
+    invulnerable: false,
+    maxHealth: 100,
+    health: 100,
+    boatDefinitionId: gameConfig.boats.default_definition_id,
+    weaponDefinitionId: gameConfig.weapons.default_weapon_id,
+    ammunitionDefinitionId: gameConfig.ammunition.default_ammunition_id,
+    ammoId: gameConfig.ammunition.default_ammunition_id,
+    weaponId: gameConfig.weapons.default_weapon_id,
+  });
+  return boat;
+}
+
+describe("authoritative naval flow", () => {
+  it("authenticates and sanitizes a room join at the server boundary", () => {
+    const room = new WorldRoom();
+    room.roomConfig = createRoomConfig(gameConfig, {});
+    const send = vi.fn();
+    const client = {
+      sessionId: "captain-1",
+      send,
+    } as unknown as Client;
+    const options: ConnectionOptions = {
+      displayName: "  Captain One  ",
+      protocolVersion: gameConfig.game.protocol_version,
+    };
+
+    expect(() =>
+      room.onAuth(client, { ...options, protocolVersion: -1 }),
+    ).toThrow("Unsupported protocol version");
+    room.onJoin(client, options);
+
+    expect(room.state.players.get("captain-1")).toMatchObject({
+      id: "captain-1",
+      displayName: "Captain One",
+      alive: true,
+      health: room.state.players.get("captain-1")?.maxHealth,
+    });
+    expect(send).toHaveBeenCalled();
+  });
+
+  it("accepts one valid shot and rejects the duplicate sequence", () => {
+    const room = createRoomHarness();
+    const boat = createBoat("captain-1");
+    room.state.players.set(boat.id, boat);
+    room.navalRuntime.triggerStarted.set(boat.id, { time: 0, sequence: 7 });
+    const send = vi.fn();
+    room.clients.getById = vi.fn(() => ({ send }) as unknown as Client);
+
+    expect(fireProjectile(room, boat.id, 7)).toBe(true);
+    expect(room.state.projectiles.size).toBe(1);
+    expect(room.broadcast).toHaveBeenCalledWith(
+      NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED,
+      expect.objectContaining({
+        ownerSessionId: boat.id,
+        clientShotSequence: 7,
+      }),
+    );
+
+    expect(fireProjectile(room, boat.id, 7)).toBe(false);
+    expect(send).toHaveBeenCalledWith(
+      NAVAL_SERVER_MESSAGE.SHOT_REJECTED,
+      expect.objectContaining({ clientShotSequence: 7 }),
+    );
+  });
+
+  it("advances input and automatically respawns a defeated boat", () => {
+    const room = createRoomHarness();
+    const movingBoat = createBoat("moving");
+    room.state.players.set(movingBoat.id, movingBoat);
+    room.navalRuntime.inputs.set(movingBoat.id, {
+      sequence: 3,
+      throttle: 1,
+      steering: 0,
+    });
+    const before = { x: movingBoat.x, z: movingBoat.z };
+    simulateNaval(room, room.state, room.navalRuntime, 1000 / 30);
+
+    expect(movingBoat.lastProcessedInputSequence).toBe(3);
+    expect(
+      Math.hypot(movingBoat.x - before.x, movingBoat.z - before.z),
+    ).toBeGreaterThan(0);
+
+    const defeatedBoat = createBoat("defeated");
+    Object.assign(defeatedBoat, {
+      alive: false,
+      health: 0,
+      deaths: 1,
+      respawnAt: 0,
+    });
+    room.state.players.set(defeatedBoat.id, defeatedBoat);
+    simulateNaval(room, room.state, room.navalRuntime, 1000 / 30);
+
+    expect(defeatedBoat).toMatchObject({
+      alive: true,
+      health: 100,
+      invulnerable: true,
+    });
+    expect(room.broadcast).toHaveBeenCalledWith(
+      NAVAL_SERVER_MESSAGE.BOAT_RESPAWNED,
+      expect.objectContaining({ boatId: defeatedBoat.id }),
+    );
+  });
+});

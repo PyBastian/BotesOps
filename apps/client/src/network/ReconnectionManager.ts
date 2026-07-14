@@ -1,3 +1,5 @@
+import { validateDisplayName, validateRoomCode } from "@game/protocol";
+
 const KEY = "game-reconnection";
 export interface ReconnectData {
   token: string;
@@ -7,17 +9,19 @@ export interface ReconnectData {
 }
 export class ReconnectionManager {
   save(data: Omit<ReconnectData, "expiresAt">): void {
-    sessionStorage.setItem(
-      KEY,
-      JSON.stringify({ ...data, expiresAt: Date.now() + 25_000 }),
-    );
+    try {
+      sessionStorage.setItem(
+        KEY,
+        JSON.stringify({ ...data, expiresAt: Date.now() + 25_000 }),
+      );
+    } catch {
+      // Reconnection is best-effort when storage is unavailable or full.
+    }
   }
   load(): ReconnectData | null {
     try {
-      const value = JSON.parse(
-        sessionStorage.getItem(KEY) ?? "null",
-      ) as ReconnectData | null;
-      if (!value || value.expiresAt <= Date.now()) {
+      const value: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+      if (!isReconnectData(value) || value.expiresAt <= Date.now()) {
         this.clear();
         return null;
       }
@@ -28,6 +32,24 @@ export class ReconnectionManager {
     }
   }
   clear(): void {
-    sessionStorage.removeItem(KEY);
+    try {
+      sessionStorage.removeItem(KEY);
+    } catch {
+      // Ignore storage failures while cleaning up stale state.
+    }
   }
+}
+
+function isReconnectData(value: unknown): value is ReconnectData {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Record<string, unknown>;
+  return (
+    typeof data.token === "string" &&
+    data.token.length > 0 &&
+    data.token.length <= 4096 &&
+    validateRoomCode(data.roomCode).ok &&
+    validateDisplayName(data.displayName).ok &&
+    typeof data.expiresAt === "number" &&
+    Number.isFinite(data.expiresAt)
+  );
 }

@@ -548,7 +548,9 @@ progress::-webkit-progress-value {
   border: 1px solid #9a7952aa;
   border-radius: 0.75rem;
   background: #07111cf5;
-  box-shadow: 0 24px 90px #000b, inset 0 1px #f6e7c21c;
+  box-shadow:
+    0 24px 90px #000b,
+    inset 0 1px #f6e7c21c;
 }
 .game-error h1,
 .game-error p {
@@ -556,7 +558,9 @@ progress::-webkit-progress-value {
 }
 .game-error h1 {
   color: #fff5e8;
-  font: 800 1.3rem/1.2 Georgia, serif;
+  font:
+    800 1.3rem/1.2 Georgia,
+    serif;
 }
 .game-error strong {
   color: var(--brass);
@@ -573,7 +577,9 @@ progress::-webkit-progress-value {
   margin: 0;
   overflow: auto;
   color: #a7f3d0;
-  font: 0.7rem/1.4 ui-monospace, monospace;
+  font:
+    0.7rem/1.4 ui-monospace,
+    monospace;
   white-space: pre-wrap;
 }
 .game-error-actions {
@@ -606,7 +612,9 @@ progress::-webkit-progress-value {
   border-radius: 0.35rem;
   background: #07111cdb;
   color: #d7d0bd;
-  font: 700 0.68rem/1 ui-monospace, monospace;
+  font:
+    700 0.68rem/1 ui-monospace,
+    monospace;
   letter-spacing: 0.04em;
   pointer-events: none;
   z-index: 6;

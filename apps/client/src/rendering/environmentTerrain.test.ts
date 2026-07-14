@@ -67,7 +67,9 @@ describe("deterministic environment terrain", () => {
     );
     expect(a).toEqual(b);
     expect(a).not.toEqual(other);
-    expect(new Set(a.map((point) => Math.hypot(point.x, point.z).toFixed(2))).size).toBeGreaterThan(20);
+    expect(
+      new Set(a.map((point) => Math.hypot(point.x, point.z).toFixed(2))).size,
+    ).toBeGreaterThan(20);
     for (const point of a) {
       const angle = Math.atan2(point.z, point.x);
       const squareRadius =
@@ -77,10 +79,7 @@ describe("deterministic environment terrain", () => {
   });
 
   it("builds low sloped island terrain and samples the same surface", () => {
-    const data = buildIslandTerrainData(
-      [island],
-      DEFAULT_ENVIRONMENT_TERRAIN,
-    );
+    const data = buildIslandTerrainData([island], DEFAULT_ENVIRONMENT_TERRAIN);
     const heights = data.positions.filter((_, index) => index % 3 === 1);
     const centerHeight = sampleIslandTerrainHeight(
       island,

@@ -11,6 +11,8 @@ describe("PerformanceMonitor", () => {
     expect(snapshot.fps).toBeLessThan(60);
     expect(snapshot.frameTimeMs).toBeGreaterThan(16);
     expect(snapshot.frameTimeMs).toBeLessThan(34);
+    expect(snapshot.sampleCount).toBe(2);
+    expect(snapshot.worstFrameTimeMs).toBeCloseTo(33.333, 2);
   });
 
   it("handles invalid and very large deltas safely", () => {

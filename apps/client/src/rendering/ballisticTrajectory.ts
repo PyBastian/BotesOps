@@ -51,10 +51,7 @@ export function sampleBallisticTrajectory(
     x += velocityX * options.stepSeconds;
     y += velocityY * options.stepSeconds;
     z += velocityZ * options.stepSeconds;
-    const drag = Math.max(
-      0,
-      1 - (options.drag ?? 0) * options.stepSeconds,
-    );
+    const drag = Math.max(0, 1 - (options.drag ?? 0) * options.stepSeconds);
     velocityX *= drag;
     velocityY = (velocityY - options.gravity * options.stepSeconds) * drag;
     velocityZ *= drag;

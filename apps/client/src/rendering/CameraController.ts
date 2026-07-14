@@ -34,14 +34,13 @@ export class CameraController {
       distance = precision ? this.distance * 0.72 : this.distance;
     const shake = this.reducedMotion ? 0 : this.shakeAmount;
     this.desired.set(
-      x - Math.sin(yaw) * (distance + this.kickAmount) +
+      x -
+        Math.sin(yaw) * (distance + this.kickAmount) +
         aimX * 0.25 +
         Math.sin(this.elapsed * 71) * shake,
-      y +
-        10 +
-        pitch * 0.16 +
-        Math.cos(this.elapsed * 83) * shake * 0.55,
-      z - Math.cos(yaw) * (distance + this.kickAmount) +
+      y + 10 + pitch * 0.16 + Math.cos(this.elapsed * 83) * shake * 0.55,
+      z -
+        Math.cos(yaw) * (distance + this.kickAmount) +
         aimZ * 0.25 +
         Math.cos(this.elapsed * 67) * shake,
     );

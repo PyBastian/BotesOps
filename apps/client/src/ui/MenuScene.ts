@@ -4,16 +4,20 @@ import {
   type PlayerLoadoutSelection,
 } from "@game/protocol";
 import type { PublicGameConfig } from "@game/config/public";
-import {
+import type {
   CustomizationPreviewRenderer,
-  type PreviewConfiguration,
+  PreviewConfiguration,
 } from "../rendering/CustomizationPreviewRenderer";
 
 export class MenuScene {
   readonly element = document.createElement("div");
   private readonly fallback = document.createElement("canvas");
   private readonly context = this.fallback.getContext("2d");
-  private readonly preview?: CustomizationPreviewRenderer;
+  private preview?: CustomizationPreviewRenderer;
+  private pendingConfiguration: PreviewConfiguration = {};
+  private pendingSelection: PlayerLoadoutSelection;
+  private pendingSailState?: SailState;
+  private pendingAutoRotation = true;
   private readonly reducedMotion = matchMedia(
     "(prefers-reduced-motion: reduce)",
   );
@@ -21,6 +25,7 @@ export class MenuScene {
   private frame = 0;
   private width = 1;
   private height = 1;
+  private disposed = false;
 
   constructor(
     private readonly host: HTMLElement,
@@ -28,34 +33,23 @@ export class MenuScene {
     publicConfig?: PublicGameConfig,
     private forceReducedMotion = false,
   ) {
+    this.pendingSelection = selection;
     this.element.className = "menu-scene";
     this.element.setAttribute("aria-hidden", "true");
     this.fallback.className = "menu-scene-fallback";
     this.element.append(this.fallback);
-    try {
-      this.preview = new CustomizationPreviewRenderer(
-        this.element,
-        selection,
-        publicConfig,
-        forceReducedMotion,
-        { menu: true },
-      );
-      this.fallback.hidden = !this.preview.failed;
-      if (!this.preview.failed) this.fallback.remove();
-      this.element.addEventListener("preview-failed", this.previewFailed);
-    } catch (error) {
-      this.fallback.hidden = false;
-      if (import.meta.env.DEV) console.warn("Menu preview fallback", error);
-    }
     host.prepend(this.element);
+    this.element.addEventListener("preview-failed", this.previewFailed);
     this.resizeObserver.observe(this.element);
     document.addEventListener("visibilitychange", this.visibilityChanged);
     this.reducedMotion.addEventListener("change", this.motionChanged);
     this.resize();
     this.start();
+    void this.loadPreview(publicConfig);
   }
 
   dispose() {
+    this.disposed = true;
     this.preview?.dispose();
     this.element.removeEventListener("preview-failed", this.previewFailed);
     this.stop();
@@ -72,14 +66,17 @@ export class MenuScene {
   }
 
   updateConfiguration(configuration: PreviewConfiguration) {
+    Object.assign(this.pendingConfiguration, configuration);
     this.preview?.updateConfiguration(configuration);
   }
 
   updateLoadout(selection: PlayerLoadoutSelection) {
+    this.pendingSelection = selection;
     this.preview?.setSelection(selection);
   }
 
   setPreviewSail(state: SailState) {
+    this.pendingSailState = state;
     this.preview?.setPreviewSail(state);
   }
 
@@ -96,6 +93,7 @@ export class MenuScene {
   }
 
   setPreviewAutoRotation(value: boolean) {
+    this.pendingAutoRotation = value;
     this.preview?.setAutoRotation(value);
   }
 
@@ -108,6 +106,31 @@ export class MenuScene {
     this.fallback.hidden = false;
     this.resize();
   };
+
+  private async loadPreview(publicConfig?: PublicGameConfig) {
+    try {
+      const { CustomizationPreviewRenderer } = await import(
+        "../rendering/CustomizationPreviewRenderer"
+      );
+      if (this.disposed) return;
+      const preview = new CustomizationPreviewRenderer(
+        this.element,
+        this.pendingSelection,
+        publicConfig,
+        this.forceReducedMotion,
+        { menu: true },
+      );
+      this.preview = preview;
+      preview.updateConfiguration(this.pendingConfiguration);
+      if (this.pendingSailState) preview.setPreviewSail(this.pendingSailState);
+      preview.setAutoRotation(this.pendingAutoRotation);
+      this.fallback.hidden = !preview.failed;
+      if (!preview.failed) this.fallback.remove();
+    } catch (error) {
+      this.fallback.hidden = false;
+      if (import.meta.env.DEV) console.warn("Menu preview fallback", error);
+    }
+  }
 
   private resize() {
     const ratio = Math.min(devicePixelRatio, 1.5);

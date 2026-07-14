@@ -1,4 +1,42 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function measureFrames(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<{
+        fps: number;
+        averageFrameTimeMs: number;
+        p95FrameTimeMs: number;
+        frameCount: number;
+      }>((resolve) => {
+        const samples: number[] = [];
+        const startedAt = performance.now();
+        let previous = startedAt;
+
+        const sample = (now: number) => {
+          samples.push(now - previous);
+          previous = now;
+          if (now - startedAt >= 2000) {
+            const sorted = [...samples].sort((a, b) => a - b);
+            const total = samples.reduce((sum, value) => sum + value, 0);
+            resolve({
+              fps: (samples.length * 1000) / total,
+              averageFrameTimeMs: total / samples.length,
+              p95FrameTimeMs:
+                sorted[
+                  Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))
+                ] ?? 0,
+              frameCount: samples.length,
+            });
+            return;
+          }
+          requestAnimationFrame(sample);
+        };
+
+        requestAnimationFrame(sample);
+      }),
+  );
+}
 
 test("enters, renders, resizes, leaves, and re-enters gameplay", async ({
   page,
@@ -21,10 +59,32 @@ test("enters, renders, resizes, leaves, and re-enters gameplay", async ({
     await expect(page.locator(".loading-overlay")).toHaveCount(0);
     await expect(page.locator(".performance-overlay")).toContainText("FPS");
     await expect(page.locator(".performance-overlay")).toContainText("FRAME");
+    await expect(canvas).toHaveAttribute("data-first-frame-ms", /\d+/);
+    const loadTimeMs = Number(await canvas.getAttribute("data-load-time-ms"));
+    expect(loadTimeMs).toBeGreaterThan(0);
+    expect(loadTimeMs).toBeLessThan(5_000);
+    await expect(page.locator(".performance-overlay")).toHaveAttribute(
+      "data-player-count",
+      "1",
+    );
     return canvas;
   };
 
   const canvas = await enterArena("BrowserSmoke");
+  const frameMetrics = await measureFrames(page);
+  const minimumFps = Number(process.env.PERFORMANCE_MIN_FPS ?? 5);
+  const maximumP95FrameTimeMs = Number(
+    process.env.PERFORMANCE_MAX_P95_FRAME_MS ?? 300,
+  );
+  console.info("Gameplay performance", {
+    ...frameMetrics,
+    minimumFps,
+    maximumP95FrameTimeMs,
+  });
+  // Headless CI may use software WebGL; set PERFORMANCE_MIN_FPS=30 on a GPU runner.
+  expect(frameMetrics.frameCount).toBeGreaterThan(10);
+  expect(frameMetrics.fps).toBeGreaterThanOrEqual(minimumFps);
+  expect(frameMetrics.p95FrameTimeMs).toBeLessThan(maximumP95FrameTimeMs);
   await page.setViewportSize({ width: 900, height: 600 });
   await expect
     .poll(() =>

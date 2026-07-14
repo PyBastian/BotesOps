@@ -40,7 +40,7 @@ pnpm dev
 
 Open `http://localhost:5173`, enter a name, and create a room. Copy the invite link into a second tab, enter another name, and join. The development Playground is at `http://localhost:2567/playground`.
 
-Commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm test:browser`, `pnpm lint`, `pnpm typecheck`, `pnpm format`.
+Commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm test:browser`, `pnpm lint`, `pnpm typecheck`, `pnpm format`, `pnpm format:check`, `pnpm assets:verify`, and `pnpm config:validate`.
 
 ## Presentation systems
 
@@ -58,7 +58,7 @@ Run `pnpm dev`, find the computer's LAN address (`hostname -I` on Linux), and op
 
 ## Verification and production
 
-Use two tabs to check create/join, simultaneous visibility, navigation, firing, damage, leave/rejoin, and refresh reconnection. Production assets and server output are produced by `pnpm build`. `docker compose up --build` serves the client at port 8080 and the server at 2567.
+Use two tabs to check create/join, simultaneous visibility, navigation, firing, damage, leave/rejoin, and refresh reconnection. Production assets and server output are produced by `pnpm build`. `docker compose up --build` serves the client at port 8080; its Nginx layer proxies `/api` and `/colyseus` traffic to the private server network, so the browser works from one origin without intercepting static assets.
 
 Controls: W/S throttle and reverse; A/D or arrows steer; Q/E change sail state; the visible mouse cursor aims independently; hold/release primary click charges/fires; hold secondary click for precision zoom; 1 selects standard ammunition; 2 selects explosive ammunition; wheel adjusts camera distance. The tactical chart controls change zoom, orientation, centering, and expanded view.
 

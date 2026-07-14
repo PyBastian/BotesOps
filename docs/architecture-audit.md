@@ -1,6 +1,6 @@
 # BoatOps architecture audit
 
-This audit records the current implementation before the gameplay repair. It is intentionally based on the existing code and keeps the scope of the migration narrow: repair the map-entry lifecycle first, then simplify only the code that is directly involved.
+This audit records the implementation after the gameplay repair and hardening pass. Startup, teardown, dependency, and server-boundary fixes described below are complete; the remaining items are maintainability and performance follow-ups.
 
 ## Current application flow
 
@@ -9,7 +9,7 @@ This audit records the current implementation before the gameplay repair. It is 
 3. `LobbyView` owns menu presentation, profile/customization settings, and create/join callbacks.
 4. `App.connect()` creates or joins a Colyseus `world` room through `RoomConnection`, then mounts `RoomStagingView`.
 5. Staging waits for the initial island state and calls `App.enter()` when the captain starts.
-6. `App.enter()` disposes staging, clears the root, constructs `GameSession`, and registers room reconnect/error/leave callbacks.
+6. `App.enter()` disposes staging, clears the root, loads `GameSession`, and registers room reconnect/error/leave callbacks inside a recoverable startup boundary.
 7. `GameSession` constructs `WorldRenderer`, input, HUD, minimap, overlays, audio, and debug UI; attaches Colyseus state listeners; and starts `GameLoop`.
 8. `WorldRenderer` creates the Three.js renderer, camera, scene, ocean, terrain, atmosphere, lighting, effect pools, and resize listener. Required visual model loading is asynchronous and optional decorations are deferred.
 
@@ -17,24 +17,20 @@ This audit records the current implementation before the gameplay repair. It is 
 
 `GameSession` -> `WorldRenderer` -> `WebGLRenderer` -> camera/scene -> `OceanRenderer` -> procedural terrain -> atmosphere/lighting -> aim/effect buffers -> required cannon asset promise -> deferred island decoration. The map scene is added directly to `WorldRenderer.scene`; player entities are added later from room state callbacks.
 
-The renderer is mounted with `container.prepend(renderer.domElement)`, then `resize()` uses the container's current `clientWidth` and `clientHeight`. The first frame is scheduled by `GameLoop` from the `GameSession` constructor.
+The renderer is mounted with `container.prepend(renderer.domElement)`, then `resize()` uses the container's current `clientWidth` and `clientHeight`. The first frame is scheduled by `GameLoop` after session initialization and is awaited before gameplay is considered ready.
 
 ## Current game-loop flow
 
 `requestAnimationFrame` calls `GameSession.update(dt)` with a 100 ms delta cap. The update samples input, sends boat/aim/network probes, applies local prediction, updates HUD/minimap/camera/entity state, and finally calls `WorldRenderer.render()`. Rendering updates quality, entities, ocean, wake, clouds, effects, and the Three.js scene.
 
-There is one loop per `GameSession`, but `GameLoop.stop()` does not mark the loop stopped. A callback already queued before `stop()` can schedule another frame. Re-entry normally disposes the old session before creating a new one, so this is a lifecycle risk rather than the primary map-entry failure.
+There is one loop per `GameSession`. `GameLoop` tracks its running state, cancels the active frame, and refuses to schedule another frame after stopping.
 
-## Main architectural problems
+## Remaining architectural problems
 
-- `App.enter()` has no error boundary around `GameSession` construction or startup. A synchronous WebGL/scene/resize error leaves an empty root and no error state.
 - `GameSession` is a large orchestration class combining room subscriptions, network protocol, prediction, input, camera, HUD, audio, minimap, diagnostics, and renderer updates.
 - `WorldRenderer` is a large renderer/world builder combining bootstrap, terrain generation, atmosphere, asset loading, effects, quality management, resize, and disposal.
-- App state is mostly a discriminated union, but the `ERROR` and `CONNECTION_LOST` states are not used to render a recovery experience.
-- Asset loading has a progress counter but required/optional asset failure is handled only with development console warnings. The initial promise has no error-reporting path to the UI.
-- `GameLoop` has no explicit running/disposed state and can schedule after stop if a queued callback completes.
-- Renderer dimensions are read once during construction and on `resize`; a zero-sized container is not diagnosed and is passed to `WebGLRenderer.setSize()`.
-- The client performs no browser-level smoke test for map entry, canvas size, first rendered frame, or re-entry.
+- The browser smoke test covers map entry, canvas size, first rendered frame, and re-entry, and direct server tests cover authentication, firing, input progression, and respawn.
+- The initial client entry chunk is code-split; the deferred Three.js/ocean chunk remains large and headless gameplay remains GPU-bound. Profile the renderer before changing visual defaults.
 
 ## Circular dependencies
 
@@ -64,18 +60,25 @@ No direct TypeScript import cycle was found in the main client path. The depende
 
 ## Initialization-order problems
 
-- `WorldRenderer` construction, including procedural world building and `WebGLRenderer` creation, is synchronous inside `App.enter()`.
-- The render loop starts before required assets finish loading. This is acceptable if the renderer is usable without models, but failures are not surfaced.
+- `WorldRenderer` construction, including procedural world building and `WebGLRenderer` creation, is synchronous after the gameplay chunk loads inside `App.enter()`.
+- The render loop starts before required assets finish loading. This is intentional because procedural fallbacks keep the scene playable; optional decoration failures remain non-blocking.
 - Entity creation depends on room state callbacks and can occur after the first frame.
 - Networking is established before local rendering because gameplay requires a room, but rendering should not be blocked by optional reconnect/diagnostic traffic.
-- A missing or zero-sized container is not validated before renderer sizing.
+- A zero-sized container is ignored during resize and rejected during renderer initialization.
 
 ## Resource lifecycle problems
 
-- Most client systems have `dispose()`, but `GameLoop` lacks an idempotent stopped state.
-- `App.enter()` does not catch construction failures, so cleanup is incomplete when a constructor throws halfway through.
-- Asset promises can settle after renderer disposal; `WorldRenderer` guards the model assignment but does not expose failure state.
-- There is no central runtime error reporter or user-facing startup error panel.
+- Most client systems have idempotent `dispose()` paths, and startup failures render a recoverable error view.
+- Asset promises can settle after renderer disposal; `WorldRenderer` guards model assignment and keeps optional decoration loading non-blocking.
+- Reconnection storage is treated as untrusted browser state, validated before use, and handled as best-effort when storage is blocked or full.
+
+## Server boundary and dependency hardening
+
+- Express applies baseline content, framing, referrer, and permissions headers to every response; CORS responses vary by origin.
+- API failures return bounded JSON errors, health checks are non-cacheable, and public configuration requests have a client-side timeout.
+- The Docker deployment keeps the game server on the private Compose network; Nginx proxies API, matchmaking, and room WebSocket traffic while serving static assets directly.
+- Vite, YAML, esbuild, and UUID are pinned to patched versions through workspace dependencies and overrides.
+- One low-severity `elliptic` advisory remains transitively supplied by `@colyseus/auth`/`grant`; the upstream audit reports no patched version, so it is monitored rather than replaced with an incompatible fork.
 
 ## Networking coupled to rendering
 
@@ -112,14 +115,11 @@ App
        -> HUD / minimap / overlays
 ```
 
-The first migration should add a small renderer/session startup contract: validate the viewport, catch startup errors at the app boundary, show a styled recoverable error, and make loop disposal idempotent. Later work can split `WorldRenderer` and `GameSession` by responsibility when behavior-preserving tests exist.
+The next migration should split `WorldRenderer` and `GameSession` by responsibility only when profiling or feature work requires it, preserving public behavior after each change.
 
 ## Safe migration order
 
-1. Add the audit and capture the existing startup flow.
-2. Reproduce the black screen and record the first failing subsystem/error.
-3. Add startup error reporting and viewport validation without changing gameplay behavior.
-4. Make the game loop and session disposal idempotent; verify leave/re-entry.
-5. Add focused tests for viewport/loop/state failure paths and a browser smoke test if the existing environment supports it.
-6. Only then split oversized renderer/session code, one responsibility at a time, preserving public behavior after each step.
-
+1. Keep formatting, static checks, unit tests, build, asset validation, and the browser smoke test green in CI.
+2. Profile renderer costs and record a repeatable performance budget on a representative GPU runner.
+3. Keep the server room-flow coverage for join, authoritative firing, input progression, and respawn close to the authoritative room code.
+4. Only then split oversized renderer/session code, one responsibility at a time, preserving public behavior after each change.

@@ -1,5 +1,11 @@
 import { Plane, Raycaster, Vector2, Vector3, type Camera } from "three";
 import { sampleOceanSurface, type OceanConfig } from "@game/protocol";
+
+const raycaster = new Raycaster();
+const ndc = new Vector2();
+const point = new Vector3();
+const seaPlane = new Plane(new Vector3(0, 1, 0));
+
 export interface AimPoint {
   x: number;
   y: number;
@@ -21,20 +27,13 @@ export function getPointerWorldAim(
     pointerY > rect.bottom
   )
     return null;
-  const raycaster = new Raycaster(),
-    ndc = new Vector2(
-      ((pointerX - rect.left) / rect.width) * 2 - 1,
-      -((pointerY - rect.top) / rect.height) * 2 + 1,
-    ),
-    point = new Vector3();
+  ndc.set(
+    ((pointerX - rect.left) / rect.width) * 2 - 1,
+    -((pointerY - rect.top) / rect.height) * 2 + 1,
+  );
+  seaPlane.constant = -ocean.seaLevel;
   raycaster.setFromCamera(ndc, camera);
-  if (
-    !raycaster.ray.intersectPlane(
-      new Plane(new Vector3(0, 1, 0), -ocean.seaLevel),
-      point,
-    )
-  )
-    return null;
+  if (!raycaster.ray.intersectPlane(seaPlane, point)) return null;
   return {
     x: point.x,
     y: sampleOceanSurface(point.x, point.z, time, ocean).height,

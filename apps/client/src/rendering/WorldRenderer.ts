@@ -172,6 +172,9 @@ export class WorldRenderer {
   private readonly trajectoryPosition = new Vector3();
   private trajectoryPointCount = 0;
   private trajectoryAnimation = 0;
+  private aimCalculationElapsed = Number.POSITIVE_INFINITY;
+  private lastRenderTimeMs = 0;
+  private lastAimTimeMs = 0;
   private readonly state: WorldState;
   private readonly qualityIds: string[];
   private qualityIndex = 0;
@@ -885,10 +888,15 @@ export class WorldRenderer {
       | "OBSTRUCTED",
     boat: PlayerState,
     charge: number,
+    dt = 1 / 60,
   ) {
     this.aimCursor.visible = true;
     this.trajectoryPips.visible = true;
     this.aimCursor.position.set(point.x, point.y + 0.12, point.z);
+    this.aimCalculationElapsed += Math.min(0.1, Math.max(0, dt));
+    if (this.aimCalculationElapsed < 1 / 30) return;
+    this.aimCalculationElapsed = 0;
+    const startedAt = performance.now();
     const colors = {
       VALID: 0x72f1b8,
       OUT_OF_RANGE: 0x788896,
@@ -987,6 +995,7 @@ export class WorldRenderer {
       12,
       Math.max(0, Math.floor(result.count / 3)),
     );
+    this.lastAimTimeMs = performance.now() - startedAt;
   }
 
   private updateTrajectoryAnimation(dt: number) {
@@ -1021,6 +1030,7 @@ export class WorldRenderer {
   }
 
   render(dt: number, time: number) {
+    const startedAt = performance.now();
     this.updateQuality(dt);
     this.entities.setWind(this.state.wind);
     this.entities.step(dt);
@@ -1079,6 +1089,7 @@ export class WorldRenderer {
       }
     }
     this.renderer.render(this.scene, this.camera.camera);
+    this.lastRenderTimeMs = performance.now() - startedAt;
     if (!this.firstFrameSettled) {
       this.firstFrameSettled = true;
       this.renderer.domElement.dataset.firstFrame = "true";
@@ -1148,6 +1159,8 @@ export class WorldRenderer {
       calls: this.renderer.info.render.calls,
       textures: this.renderer.info.memory.textures,
       geometries: this.renderer.info.memory.geometries,
+      renderMs: this.lastRenderTimeMs,
+      aimMs: this.lastAimTimeMs,
       effects: `${this.effects.length}/${this.effectPool.length}`,
       clouds: `${this.cloudTop.count}/${this.maximumCloudCount}`,
       quality: this.qualityIds[this.qualityIndex] ?? "default",

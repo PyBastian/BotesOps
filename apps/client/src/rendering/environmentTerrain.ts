@@ -110,7 +110,10 @@ export function terrainRandom(seed: number) {
 
 function hashNoise(seed: number, x: number, z: number) {
   let value = seed ^ Math.imul(Math.round(x * 31), 0x45d9f3b);
-  value = Math.imul(value ^ Math.imul(Math.round(z * 29), 0x27d4eb2d), 1 | value);
+  value = Math.imul(
+    value ^ Math.imul(Math.round(z * 29), 0x27d4eb2d),
+    1 | value,
+  );
   value ^= value >>> 15;
   return (value >>> 0) / 4294967295;
 }
@@ -356,16 +359,26 @@ export function buildShorelineRibbonData(
   const data: GeometryData = { positions: [], colors: [], indices: [] };
   for (const contour of contours) {
     if (contour.length < 3) continue;
-    const centerX = contour.reduce((sum, point) => sum + point.x, 0) / contour.length;
-    const centerZ = contour.reduce((sum, point) => sum + point.z, 0) / contour.length;
+    const centerX =
+      contour.reduce((sum, point) => sum + point.x, 0) / contour.length;
+    const centerZ =
+      contour.reduce((sum, point) => sum + point.z, 0) / contour.length;
     const base = data.positions.length / 3;
     for (const point of contour) {
       const dx = point.x - centerX;
       const dz = point.z - centerZ;
       const length = Math.hypot(dx, dz) || 1;
-      data.positions.push(point.x - (dx / length) * width * 0.35, 0.09, point.z - (dz / length) * width * 0.35);
+      data.positions.push(
+        point.x - (dx / length) * width * 0.35,
+        0.09,
+        point.z - (dz / length) * width * 0.35,
+      );
       pushColor(data.colors, 0xd8f4e6);
-      data.positions.push(point.x + (dx / length) * width * 0.65, 0.085, point.z + (dz / length) * width * 0.65);
+      data.positions.push(
+        point.x + (dx / length) * width * 0.65,
+        0.085,
+        point.z + (dz / length) * width * 0.65,
+      );
       pushColor(data.colors, 0xb9e5e6);
     }
     for (let index = 0; index < contour.length; index++) {
@@ -383,7 +396,11 @@ export function buildShorelineRibbonData(
   return data;
 }
 
-function pointInPolygon(x: number, z: number, polygon: readonly TerrainPoint[]) {
+function pointInPolygon(
+  x: number,
+  z: number,
+  polygon: readonly TerrainPoint[],
+) {
   let inside = false;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
     const a = polygon[i]!;
@@ -397,7 +414,11 @@ function pointInPolygon(x: number, z: number, polygon: readonly TerrainPoint[]) 
   return inside;
 }
 
-function distanceToPolygon(x: number, z: number, polygon: readonly TerrainPoint[]) {
+function distanceToPolygon(
+  x: number,
+  z: number,
+  polygon: readonly TerrainPoint[],
+) {
   let distanceSquared = Number.POSITIVE_INFINITY;
   for (let index = 0; index < polygon.length; index++) {
     const first = polygon[index]!;
@@ -409,7 +430,10 @@ function distanceToPolygon(x: number, z: number, polygon: readonly TerrainPoint[
       lengthSquared > 0
         ? Math.max(
             0,
-            Math.min(1, ((x - first.x) * dx + (z - first.z) * dz) / lengthSquared),
+            Math.min(
+              1,
+              ((x - first.x) * dx + (z - first.z) * dz) / lengthSquared,
+            ),
           )
         : 0;
     const px = first.x + dx * amount;

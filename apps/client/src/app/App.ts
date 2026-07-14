@@ -6,12 +6,12 @@ import type {
   WorldState,
 } from "@game/protocol";
 import { validateRoomCode } from "@game/protocol";
-import { LobbyView } from "../ui/LobbyView";
-import { RoomStagingView } from "../ui/RoomStagingView";
+import type { LobbyView } from "../ui/LobbyView";
+import type { RoomStagingView } from "../ui/RoomStagingView";
 import { NetworkClient } from "../network/NetworkClient";
 import { RoomConnection } from "../network/RoomConnection";
 import { ReconnectionManager } from "../network/ReconnectionManager";
-import { GameSession } from "../game/GameSession";
+import type { GameSession } from "../game/GameSession";
 import { waitForGameplayReadiness } from "../game/GameplayReadiness";
 import { GameErrorView } from "../ui/GameErrorView";
 import {
@@ -67,10 +67,11 @@ export class App {
         this.reconnect.clear();
       }
     }
-    this.showLobby();
+    await this.showLobby();
   }
 
-  private showLobby(message?: string) {
+  private async showLobby(message?: string) {
+    const { LobbyView } = await import("../ui/LobbyView");
     this.lobby?.dispose();
     this.session?.dispose();
     this.staging?.dispose();
@@ -114,7 +115,7 @@ export class App {
     } catch (error) {
       if (import.meta.env.DEV)
         console.error("[BoatOps:Network] Arena connection failed", error);
-      this.showLobby(
+      await this.showLobby(
         friendly(
           error instanceof Error
             ? error.message
@@ -137,6 +138,7 @@ export class App {
     name: string,
     loadout: PlayerLoadoutSelection,
   ) {
+    const { RoomStagingView } = await import("../ui/RoomStagingView");
     if (!room.state?.islands)
       await new Promise<void>((resolve) =>
         room.onStateChange.once(() => resolve()),
@@ -167,6 +169,7 @@ export class App {
         displayName: name,
       });
       this.attachRoomLifecycle(room, name);
+      const { GameSession } = await import("../game/GameSession");
       session = new GameSession({
         room,
         name,
@@ -210,7 +213,7 @@ export class App {
         this.state.type === "ERROR"
       ) {
         this.reconnect.clear();
-        this.showLobby("Connection closed.");
+        void this.showLobby("Connection closed.");
       }
     });
   }
@@ -242,7 +245,7 @@ export class App {
       await room?.leave(true);
     } finally {
       history.replaceState(null, "", location.pathname);
-      this.showLobby();
+      await this.showLobby();
     }
   }
 }

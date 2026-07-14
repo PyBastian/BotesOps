@@ -39,10 +39,7 @@ export function sailResponse(
 ) {
   const amount = Math.max(0, Math.min(1, deployment));
   return {
-    boomAngle: Math.max(
-      -boomLimit,
-      Math.min(boomLimit, wind.relativeAngle),
-    ),
+    boomAngle: Math.max(-boomLimit, Math.min(boomLimit, wind.relativeAngle)),
     billow: Math.min(maximumBillow, wind.speed * billowStrength) * amount,
     luff: wind.speed < 2.2 || Math.abs(wind.relativeAngle) > 2.5,
   };

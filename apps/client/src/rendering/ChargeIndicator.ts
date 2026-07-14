@@ -1,9 +1,6 @@
 import { CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace } from "three";
 
-export type ChargeIndicatorState =
-  | "CHARGING"
-  | "RELOADING"
-  | "HIDDEN";
+export type ChargeIndicatorState = "CHARGING" | "RELOADING" | "HIDDEN";
 
 export function chargeIndicatorState(input: {
   alive: boolean;
@@ -45,11 +42,7 @@ export class ChargeIndicator {
     this.sprite.visible = false;
   }
 
-  set(
-    charge: number,
-    state: ChargeIndicatorState,
-    reducedMotion = false,
-  ) {
+  set(charge: number, state: ChargeIndicatorState, reducedMotion = false) {
     const amount = Math.max(0, Math.min(1, charge));
     this.reducedMotion = reducedMotion;
     this.sprite.visible = state !== "HIDDEN";

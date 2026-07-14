@@ -25,7 +25,17 @@ export class RoomStagingView {
     this.element.className = "staging-shell";
     const header = document.createElement("header");
     header.className = "staging-header";
-    header.innerHTML = `<div><span class="eyebrow">Private room · ${room.roomId}</span><h1>Ready room</h1><p>Check your loadout, then enter the arena when you are ready.</p></div>`;
+    const heading = document.createElement("div");
+    const roomLabel = document.createElement("span");
+    roomLabel.className = "eyebrow";
+    roomLabel.textContent = `Private room · ${room.roomId}`;
+    const title = document.createElement("h1");
+    title.textContent = "Ready room";
+    const description = document.createElement("p");
+    description.textContent =
+      "Check your loadout, then enter the arena when you are ready.";
+    heading.append(roomLabel, title, description);
+    header.append(heading);
     const back = button("Leave room", leave);
     back.className = "quiet-action";
     header.append(back);

@@ -45,4 +45,3 @@ export function imagePlacement(
     y: (targetHeight - height) / 2,
   };
 }
-

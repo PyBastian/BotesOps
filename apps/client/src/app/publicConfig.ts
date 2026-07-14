@@ -7,6 +7,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function loadPublicConfig(): Promise<PublicConfigResponse> {
   const response = await fetch("/api/config/public", {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok)
     throw new Error(`Public configuration request failed: ${response.status}`);

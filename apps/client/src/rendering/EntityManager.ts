@@ -89,16 +89,10 @@ export class EntityManager {
       velocityY?: number;
       velocityZ?: number;
     },
-    state: PlayerState,
   ) {
     const e = this.entities.get(id);
     if (e) {
-      e.setState(state);
-      e.setVisualVelocity(
-        p.velocityX ?? state.velocityX,
-        p.velocityY ?? state.velocityY,
-        p.velocityZ ?? state.velocityZ,
-      );
+      e.setVisualVelocity(p.velocityX ?? 0, p.velocityY ?? 0, p.velocityZ ?? 0);
       e.root.position.set(p.x, p.y, p.z);
       e.root.rotation.set(p.pitch, p.yaw, p.roll, "YXZ");
     }

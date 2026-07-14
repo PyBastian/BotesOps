@@ -331,6 +331,7 @@ export class PlayerEntity {
   private readonly chargeIndicator?: ChargeIndicator;
   private customSailTextureKey?: string;
   private customSailRequest = 0;
+  private opacityKey = "";
   private cosmetics: BoatCosmeticProfile = {
     ...DEFAULT_PLAYER_LOADOUT.cosmeticProfile,
   };
@@ -831,10 +832,14 @@ export class PlayerEntity {
     smokeMaterial.opacity = Math.max(0, (damage - 0.28) * 0.48);
     smokeMaterial.color.setHex(damage > 0.72 ? 0x563126 : 0x2a3033);
     this.damageSmoke.scale.setScalar(0.65 + damage * 0.9);
-    setOpacity(
-      this.visualTiltRoot,
-      player.connected ? (player.invulnerable ? 0.68 : 1) : 0.32,
-    );
+    const opacityKey = `${player.connected}:${player.invulnerable}`;
+    if (opacityKey !== this.opacityKey) {
+      this.opacityKey = opacityKey;
+      setOpacity(
+        this.visualTiltRoot,
+        player.connected ? (player.invulnerable ? 0.68 : 1) : 0.32,
+      );
+    }
     if (!this.alive || !this.connected) this.chargeIndicator?.set(0, "HIDDEN");
   }
 

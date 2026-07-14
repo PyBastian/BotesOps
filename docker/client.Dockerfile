@@ -1,7 +1,7 @@
 FROM node:22-alpine AS build
 RUN corepack enable
 WORKDIR /app
-ARG VITE_GAME_SERVER_URL=http://localhost:2567
+ARG VITE_GAME_SERVER_URL=/colyseus
 ENV VITE_GAME_SERVER_URL=$VITE_GAME_SERVER_URL
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm --filter @game/client... build

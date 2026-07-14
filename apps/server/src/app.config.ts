@@ -19,6 +19,15 @@ const clientIndex = path.join(clientDist, "index.html");
 export default defineServer({
   rooms: { world: defineRoom(WorldRoom) },
   express: (app) => {
+    app.use((_request, response, next) => {
+      response.set({
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      });
+      next();
+    });
     app.use((request, response, next) => {
       const origin = request.get("origin");
       const sameOrigin =
@@ -34,6 +43,7 @@ export default defineServer({
         response.removeHeader("Access-Control-Allow-Methods");
         return response.status(403).json({ error: "Origin not allowed" });
       }
+      if (origin) response.vary("Origin");
       if (origin && !sameOrigin)
         response.set("Access-Control-Allow-Origin", origin);
       if (request.method === "OPTIONS") {
@@ -46,9 +56,10 @@ export default defineServer({
       }
       return next();
     });
-    app.get("/health", (_request, response) =>
-      response.json({ ok: true, sailAssets: sailAssetStore.stats() }),
-    );
+    app.get("/health", (_request, response) => {
+      response.set("Cache-Control", "no-store");
+      return response.json({ ok: true, sailAssets: sailAssetStore.stats() });
+    });
     app.get("/api/config/public", (_request, response) => {
       const payload = createPublicConfigResponse(gameConfig);
       response.set("ETag", `"${payload.checksum}"`);
@@ -130,12 +141,32 @@ export default defineServer({
       if (
         req.method === "GET" &&
         req.accepts("html") &&
-        !req.path.startsWith("/_colyseus")
+        !req.path.startsWith("/_colyseus") &&
+        !req.path.startsWith("/api/")
       ) {
-        res.sendFile(clientIndex);
+        return res.sendFile(clientIndex);
       } else {
-        next();
+        return next();
       }
     });
+    app.use((request, response, next) => {
+      if (request.path.startsWith("/api/"))
+        return response.status(404).json({
+          error: "API route not found",
+          code: "not_found",
+        });
+      return next();
+    });
+    app.use(((error, request, response, next) => {
+      if (response.headersSent) return next(error);
+      console.error(
+        `[BoatOps:HTTP] ${request.method} ${request.originalUrl}`,
+        error instanceof Error ? error.message : error,
+      );
+      return response.status(500).json({
+        error: "Internal server error",
+        code: "internal_error",
+      });
+    }) satisfies ErrorRequestHandler);
   },
 });
