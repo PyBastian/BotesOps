@@ -24,11 +24,13 @@ export class CameraController {
     yaw: number,
     pitch: number,
     roll: number,
+    linearSpeed: number,
     dt: number,
     aim?: { x: number; y: number; z: number },
     precision = false,
   ) {
     this.elapsed += dt;
+    const speedRatio = Math.min(1, Math.abs(linearSpeed) / 15);
     const aimX = aim ? Math.max(-8, Math.min(8, (aim.x - x) * 0.12)) : 0,
       aimZ = aim ? Math.max(-8, Math.min(8, (aim.z - z) * 0.12)) : 0,
       distance = precision ? this.distance * 0.72 : this.distance;
@@ -38,7 +40,11 @@ export class CameraController {
         Math.sin(yaw) * (distance + this.kickAmount) +
         aimX * 0.25 +
         Math.sin(this.elapsed * 71) * shake,
-      y + 10 + pitch * 0.16 + Math.cos(this.elapsed * 83) * shake * 0.55,
+      y +
+        10 +
+        pitch * 0.16 +
+        Math.cos(this.elapsed * 83) * shake * 0.55 +
+        Math.sin(this.elapsed * (3.6 + speedRatio * 3.2)) * speedRatio * 0.045,
       z -
         Math.cos(yaw) * (distance + this.kickAmount) +
         aimZ * 0.25 +
@@ -54,6 +60,12 @@ export class CameraController {
     this.target.lerp(this.desiredTarget, t);
     this.camera.lookAt(this.target);
     this.camera.rotation.z += roll * 0.035;
+    const desiredFov = precision ? 50 + speedRatio * 2 : 55 + speedRatio * 5;
+    if (Math.abs(this.camera.fov - desiredFov) > 0.01) {
+      this.camera.fov +=
+        (desiredFov - this.camera.fov) * (1 - Math.exp(-6 * dt));
+      this.camera.updateProjectionMatrix();
+    }
     this.kickAmount *= Math.exp(-12 * dt);
     this.shakeAmount *= Math.exp(-9 * dt);
   }

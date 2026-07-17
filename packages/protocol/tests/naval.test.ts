@@ -4,6 +4,7 @@ import {
   PROJECTILES,
   circleHitsBoat,
   createOceanConfig,
+  sampleWaveIntensity,
   projectileStep,
   sampleOceanSurface,
   simulateBoat,
@@ -37,10 +38,27 @@ describe("ocean", () => {
     expect(createOceanConfig(1, 1).components[0]!.amplitude).toBeGreaterThan(
       createOceanConfig(1, 0).components[0]!.amplitude,
     ));
+  it("changes surface conditions across the same water section", () => {
+    const config = createOceanConfig(42, 0.8);
+    const near = sampleOceanSurface(0, 0, 2.5, config);
+    const far = sampleOceanSurface(47, -31, 2.5, config);
+    expect(near.height).not.toBe(far.height);
+    expect(near.horizontalVelocityX).not.toBe(far.horizontalVelocityX);
+  });
+
+  it("creates deterministic calm and chaotic wave regions", () => {
+    const values = [-120, -60, 0, 60, 120].flatMap((x) =>
+      [-120, -60, 0, 60, 120].map((z) => sampleWaveIntensity(x, z, 42, 0.8)),
+    );
+    expect(sampleWaveIntensity(12, -7, 42, 0.8)).toBe(
+      sampleWaveIntensity(12, -7, 42, 0.8),
+    );
+    expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.25);
+    expect(values.every((value) => value >= 0.5 && value <= 1.5)).toBe(true);
+  });
 });
 describe("arcade sailing", () => {
   const windDefinition: WindSimulationDefinition = {
-    enabled: true,
     seed: 77,
     baseDirectionDeg: 0,
     directionMode: "slow_shifting",
@@ -333,9 +351,10 @@ describe("cannon and projectiles", () => {
     });
     expect(validateAmmo({ ammoId: "EXPLOSIVE" })).toBe("EXPLOSIVE");
     expect(validateAmmo({ ammoId: "NUKE" })).toBeNull();
-    expect(validateNavalSettings({}).playgroundRules).toEqual(
-      DEFAULT_PLAYGROUND_RULES,
-    );
+    expect(validateNavalSettings({}).playgroundRules).toEqual({
+      ...DEFAULT_PLAYGROUND_RULES,
+      playerDamageEnabled: true,
+    });
     expect(
       validateNavalSettings({
         playgroundRules: {

@@ -16,7 +16,7 @@ export default defineConfig({
     command: "pnpm dev",
     url: baseURL,
     env: { ...process.env, VITE_PORT: String(port) },
-    reuseExistingServer: false,
+    reuseExistingServer: process.env.PLAYWRIGHT_REUSE_SERVER === "true",
     timeout: 120_000,
   },
 });

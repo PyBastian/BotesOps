@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export interface ColorSwatch {
   label: string;
   value: string;
@@ -92,8 +94,9 @@ export function hslToHex(h: number, s: number, l: number) {
 
 export class ColorPicker {
   readonly element = document.createElement("fieldset");
-  private readonly native = document.createElement("input");
-  private readonly hue = document.createElement("input");
+  private readonly wheel = document.createElement("div");
+  private readonly wheelThumb = document.createElement("span");
+  private readonly intensity = document.createElement("input");
   private readonly hex = document.createElement("input");
   private readonly readout = document.createElement("output");
   private readonly error = document.createElement("small");
@@ -107,7 +110,7 @@ export class ColorPicker {
     this.customValue = normalizeHex(options.value);
     this.element.className = "color-picker";
     const legend = document.createElement("legend");
-    legend.textContent = options.label;
+    legend.textContent = t(options.label);
 
     const workspace = document.createElement("div");
     workspace.className = "color-picker-workspace";
@@ -115,45 +118,96 @@ export class ColorPicker {
     preview.className = "color-picker-preview";
     preview.setAttribute("aria-hidden", "true");
 
-    this.native.type = "color";
-    this.native.className = "color-native-sv";
-    this.native.setAttribute(
+    const wheelLabel = document.createElement("label");
+    wheelLabel.className = "color-wheel-control";
+    const wheelCaption = document.createElement("span");
+    wheelCaption.textContent = t("Color");
+    this.wheel.className = "color-wheel";
+    this.wheel.tabIndex = 0;
+    this.wheel.setAttribute("role", "slider");
+    this.wheel.setAttribute(
       "aria-label",
-      `${options.label} saturation and value`,
+      `${t(options.label)} ${t("Color wheel")}`,
     );
-    this.native.oninput = () => this.apply(this.native.value, false);
-    this.native.onchange = () => this.remember(this.native.value);
-
-    const hueLabel = document.createElement("label");
-    hueLabel.className = "color-hue";
-    const hueCaption = document.createElement("span");
-    hueCaption.textContent = "Hue";
-    this.hue.type = "range";
-    this.hue.min = "0";
-    this.hue.max = "359";
-    this.hue.step = "1";
-    this.hue.setAttribute("aria-label", `${options.label} hue`);
-    this.hue.oninput = () => {
-      const rgb = hexToRgb(this.current())!;
-      const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-      this.apply(hslToHex(Number(this.hue.value), hsl.s || 60, hsl.l), false);
+    this.wheel.setAttribute("aria-valuemin", "0");
+    this.wheel.setAttribute("aria-valuemax", "359");
+    this.wheelThumb.className = "color-wheel-thumb";
+    this.wheel.append(this.wheelThumb);
+    this.wheel.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      this.wheel.setPointerCapture(event.pointerId);
+      this.updateWheel(event);
+    });
+    this.wheel.addEventListener("pointermove", (event) => {
+      if (this.wheel.hasPointerCapture(event.pointerId))
+        this.updateWheel(event);
+    });
+    this.wheel.addEventListener("pointerup", (event) => {
+      if (this.wheel.hasPointerCapture(event.pointerId)) {
+        this.wheel.releasePointerCapture(event.pointerId);
+        this.remember(this.current());
+      }
+    });
+    this.wheel.addEventListener("pointercancel", (event) => {
+      if (this.wheel.hasPointerCapture(event.pointerId))
+        this.wheel.releasePointerCapture(event.pointerId);
+    });
+    this.wheel.onkeydown = (event) => {
+      const current = this.currentHsl();
+      const next =
+        event.key === "ArrowRight" || event.key === "ArrowUp"
+          ? (Math.round(current.h) + 1) % 360
+          : event.key === "ArrowLeft" || event.key === "ArrowDown"
+            ? (Math.round(current.h) + 359) % 360
+            : event.key === "Home"
+              ? 0
+              : event.key === "End"
+                ? 359
+                : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      this.apply(hslToHex(next, current.s || 72, current.l || 50), false);
     };
-    this.hue.onchange = () => this.remember(this.current());
-    hueLabel.append(hueCaption, this.hue);
+    wheelLabel.append(wheelCaption, this.wheel);
+
+    const intensityLabel = document.createElement("label");
+    intensityLabel.className = "color-intensity";
+    const intensityCaption = document.createElement("span");
+    intensityCaption.textContent = t("Intensity");
+    this.intensity.type = "range";
+    this.intensity.min = "0";
+    this.intensity.max = "100";
+    this.intensity.step = "1";
+    this.intensity.setAttribute(
+      "aria-label",
+      `${t(options.label)} ${t("intensity")}`,
+    );
+    this.intensity.oninput = () => {
+      const current = this.currentHsl();
+      this.apply(
+        hslToHex(current.h, current.s || 72, Number(this.intensity.value)),
+        false,
+      );
+    };
+    this.intensity.onchange = () => this.remember(this.current());
+    intensityLabel.append(intensityCaption, this.intensity);
 
     const hexLabel = document.createElement("label");
     hexLabel.className = "color-hex";
     const hexCaption = document.createElement("span");
-    hexCaption.textContent = "Hex";
+    hexCaption.textContent = t("Hex");
     this.hex.type = "text";
     this.hex.inputMode = "text";
     this.hex.maxLength = 7;
     this.hex.autocomplete = "off";
     this.hex.spellcheck = false;
-    this.hex.setAttribute("aria-label", `${options.label} hexadecimal value`);
+    this.hex.setAttribute(
+      "aria-label",
+      `${t(options.label)} ${t("hexadecimal value")}`,
+    );
     this.hex.oninput = () => {
       const value = normalizeHex(this.hex.value);
-      this.error.textContent = value ? "" : "Use #RRGGBB.";
+      this.error.textContent = value ? "" : t("Use #RRGGBB.");
       this.hex.setAttribute("aria-invalid", String(!value));
       if (value) this.apply(value, false, true, false);
     };
@@ -167,27 +221,38 @@ export class ColorPicker {
     this.readout.className = "color-readout";
     this.error.className = "color-error";
     this.error.setAttribute("role", "alert");
-    workspace.append(preview, this.native, hueLabel, hexLabel, this.readout);
+    workspace.append(
+      preview,
+      wheelLabel,
+      intensityLabel,
+      hexLabel,
+      this.readout,
+    );
 
     const actions = document.createElement("div");
     actions.className = "color-actions";
     actions.append(
-      actionButton("Copy", () => void this.copy()),
-      actionButton("Paste", () => void this.paste()),
-      actionButton("Reset", () => this.apply(fallback, true)),
-      actionButton("Clear custom", () => {
+      actionButton(t("Copy"), () => void this.copy()),
+      actionButton(t("Paste"), () => void this.paste()),
+      actionButton(t("Reset"), () => this.apply(fallback, true)),
+      actionButton(t("Clear custom"), () => {
         this.customValue = undefined;
         this.options.onChange(undefined);
         this.sync();
       }),
     );
     if (options.enableEyeDropper !== false && "EyeDropper" in window)
-      actions.append(actionButton("Pick from screen", () => void this.pick()));
+      actions.append(
+        actionButton(t("Pick from screen"), () => void this.pick()),
+      );
 
     if (options.presets?.length) {
       const swatches = document.createElement("div");
       swatches.className = "color-swatches";
-      swatches.setAttribute("aria-label", `${options.label} presets`);
+      swatches.setAttribute(
+        "aria-label",
+        `${t(options.label)} ${t("presets")}`,
+      );
       for (const preset of options.presets) {
         const value = normalizeHex(preset.value);
         if (!value) continue;
@@ -237,13 +302,40 @@ export class ColorPicker {
     const value = this.current();
     const rgb = hexToRgb(value)!;
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-    this.native.value = value.toLowerCase();
-    this.hue.value = String(Math.round(hsl.h));
+    this.intensity.value = String(Math.round(hsl.l));
+    this.wheel.setAttribute("aria-valuenow", String(Math.round(hsl.h)));
+    this.wheel.setAttribute("aria-valuetext", `${Math.round(hsl.h)}°`);
+    const angle = ((hsl.h - 90) * Math.PI) / 180;
+    const distance = Math.min(44, Math.max(0, hsl.s * 0.44));
+    this.wheelThumb.style.left = `${50 + Math.cos(angle) * distance}%`;
+    this.wheelThumb.style.top = `${50 + Math.sin(angle) * distance}%`;
+    this.wheelThumb.style.background = value;
     if (syncHex) this.hex.value = value;
     this.hex.setAttribute("aria-invalid", "false");
     this.error.textContent = "";
     this.readout.value = `RGB ${rgb.r}, ${rgb.g}, ${rgb.b} · HSL ${Math.round(hsl.h)}°, ${Math.round(hsl.s)}%, ${Math.round(hsl.l)}%`;
     this.element.style.setProperty("--selected-color", value);
+  }
+
+  private currentHsl() {
+    const rgb = hexToRgb(this.current())!;
+    return rgbToHsl(rgb.r, rgb.g, rgb.b);
+  }
+
+  private updateWheel(event: PointerEvent) {
+    const bounds = this.wheel.getBoundingClientRect();
+    const radius = Math.min(bounds.width, bounds.height) / 2;
+    if (!radius) return;
+    const x = event.clientX - (bounds.left + bounds.width / 2);
+    const y = event.clientY - (bounds.top + bounds.height / 2);
+    const distance = Math.min(radius, Math.hypot(x, y));
+    const hue = (Math.atan2(y, x) * 180) / Math.PI + 90;
+    const current = this.currentHsl();
+    const lightness = current.l > 98 || current.l < 2 ? 50 : current.l;
+    this.apply(
+      hslToHex((hue + 360) % 360, (distance / radius) * 100, lightness),
+      false,
+    );
   }
 
   private remember(value: string) {
@@ -263,20 +355,23 @@ export class ColorPicker {
   }
 
   private swatch(label: string, value: string) {
-    const control = actionButton(label, () => this.apply(value, true));
+    const translatedLabel = t(label);
+    const control = actionButton(translatedLabel, () =>
+      this.apply(value, true),
+    );
     control.className = "color-swatch";
     control.style.setProperty("--swatch", value);
-    control.title = `${label} · ${value}`;
-    control.setAttribute("aria-label", `${label}, ${value}`);
+    control.title = `${translatedLabel} · ${value}`;
+    control.setAttribute("aria-label", `${translatedLabel}, ${value}`);
     return control;
   }
 
   private async copy() {
     try {
       await navigator.clipboard.writeText(this.current());
-      this.error.textContent = "Copied.";
+      this.error.textContent = t("Copied.");
     } catch {
-      this.error.textContent = "Clipboard access is unavailable.";
+      this.error.textContent = t("Clipboard access is unavailable.");
     }
   }
 
@@ -286,7 +381,9 @@ export class ColorPicker {
       if (!value) throw new Error("invalid");
       this.apply(value, true);
     } catch {
-      this.error.textContent = "Clipboard does not contain a valid hex color.";
+      this.error.textContent = t(
+        "Clipboard does not contain a valid hex color.",
+      );
     }
   }
 

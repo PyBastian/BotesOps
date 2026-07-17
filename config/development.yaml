@@ -4,10 +4,6 @@ environment:
 
 server:
   playground_enabled: true
-  monitoring_enabled: true
-
-feature_flags:
-  development_tuning_panel: true
 
 logging:
   level: debug

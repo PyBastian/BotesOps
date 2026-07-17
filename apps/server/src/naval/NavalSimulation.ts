@@ -1,5 +1,7 @@
 import {
   NAVAL_SERVER_MESSAGE,
+  POWERUP_DEFINITIONS,
+  PowerupState,
   ProjectileState,
   projectileStep,
   sampleOceanSurface,
@@ -16,6 +18,7 @@ import {
   boatLocalToWorld,
   calculateWindState,
   type SailState,
+  type PowerupKind,
 } from "@game/protocol";
 import {
   calculateDamage,
@@ -46,6 +49,11 @@ export interface NavalRuntime {
   projectileCounter: number;
   sailSequences: Map<string, number>;
   sailCooldownUntil: Map<string, number>;
+  activePowerups: Map<string, Map<PowerupKind, number>>;
+  powerupRespawns: Map<
+    string,
+    { kind: PowerupKind; x: number; z: number; respawnAt: number }
+  >;
 }
 function createRoomOcean(room: WorldRoom) {
   return room.oceanConfig;
@@ -83,11 +91,16 @@ export function simulateNaval(
   const dt = Math.min(0.1, deltaMs / 1000);
   state.simulationTime += dt;
   state.serverTick++;
+  if (typeof room.advanceMatch === "function") {
+    room.advanceMatch();
+    if (state.matchState !== "PLAYING") return;
+  }
   Object.assign(
     state.wind,
     calculateWindState(room.windDefinition, state.simulationTime),
   );
   const ocean = createRoomOcean(room);
+  updatePowerups(state, runtime, ocean);
   for (const [id, boat] of state.players) {
     if (!boat.alive) {
       if (
@@ -106,7 +119,7 @@ export function simulateNaval(
     };
     const definition = boatDefinition(room, boat);
     const sailingInput =
-      gameConfig.feature_flags.sailing &&
+      gameConfig.sailing.enabled &&
       room.sailingDefinition &&
       definition.sailing.supportsSail
         ? {
@@ -136,6 +149,9 @@ export function simulateNaval(
       state.simulationTime,
       definition,
       sailingInput,
+      activePowerup(runtime, id, "SPEED", state.simulationTime)
+        ? (POWERUP_DEFINITIONS.SPEED.speedMultiplier ?? 1)
+        : 1,
     );
     Object.assign(boat, next, {
       rotationY: next.yaw,
@@ -152,6 +168,7 @@ export function simulateNaval(
     resolveIsland(room, boat, state, runtime);
     applyWeaponAim(room, boat, runtime.aimTargets.get(id), dt);
   }
+  collectPowerups(room, state, runtime);
   if (state.boatCollisionEnabled) resolveBoatCollisions(room, state, runtime);
   updateTargets(room, state);
   for (const [id, p] of state.projectiles) {
@@ -461,6 +478,100 @@ function updateTargets(room: WorldRoom, state: WorldState) {
         .height + 0.55;
   }
 }
+function updatePowerups(
+  state: WorldState,
+  runtime: NavalRuntime,
+  ocean: ReturnType<typeof createRoomOcean>,
+) {
+  for (const [id, pending] of runtime.powerupRespawns) {
+    if (state.simulationTime < pending.respawnAt) continue;
+    const powerup = new PowerupState();
+    Object.assign(powerup, {
+      id,
+      kind: pending.kind,
+      x: pending.x,
+      z: pending.z,
+      y:
+        sampleOceanSurface(pending.x, pending.z, state.simulationTime, ocean)
+          .height + 0.7,
+    });
+    state.powerups.set(id, powerup);
+    runtime.powerupRespawns.delete(id);
+  }
+  for (const powerup of state.powerups.values())
+    powerup.y =
+      sampleOceanSurface(powerup.x, powerup.z, state.simulationTime, ocean)
+        .height + 0.7;
+}
+function collectPowerups(
+  room: WorldRoom,
+  state: WorldState,
+  runtime: NavalRuntime,
+) {
+  for (const boat of state.players.values()) {
+    if (!boat.alive) continue;
+    for (const [id, powerup] of state.powerups) {
+      if (Math.hypot(boat.x - powerup.x, boat.z - powerup.z) > 2.8) continue;
+      state.powerups.delete(id);
+      runtime.powerupRespawns.set(id, {
+        kind: powerup.kind,
+        x: powerup.x,
+        z: powerup.z,
+        respawnAt: state.simulationTime + 15,
+      });
+      applyPowerup(room, state, runtime, boat, powerup.kind);
+      break;
+    }
+  }
+}
+function applyPowerup(
+  room: WorldRoom,
+  state: WorldState,
+  runtime: NavalRuntime,
+  boat: PlayerState,
+  kind: PowerupKind,
+) {
+  const definition = POWERUP_DEFINITIONS[kind];
+  if (definition.durationSeconds > 0) {
+    const effects = runtime.activePowerups.get(boat.id) ?? new Map();
+    effects.set(
+      kind,
+      Math.max(
+        effects.get(kind) ?? 0,
+        state.simulationTime + definition.durationSeconds,
+      ),
+    );
+    runtime.activePowerups.set(boat.id, effects);
+  }
+  if (definition.healthAmount)
+    boat.health = Math.min(
+      boat.maxHealth,
+      boat.health + definition.healthAmount,
+    );
+  if (kind === "MAX_AMMO") {
+    runtime.reloadUntil.set(boat.id, state.simulationTime);
+    runtime.triggerStarted.delete(boat.id);
+  }
+  room.broadcast(NAVAL_SERVER_MESSAGE.POWERUP_COLLECTED, {
+    playerId: boat.id,
+    powerupId: kind,
+    durationSeconds: definition.durationSeconds,
+  });
+}
+function activePowerup(
+  runtime: NavalRuntime,
+  playerId: string,
+  kind: PowerupKind,
+  now: number,
+) {
+  const effects = runtime.activePowerups.get(playerId);
+  const until = effects?.get(kind) ?? 0;
+  if (until <= now) {
+    effects?.delete(kind);
+    return false;
+  }
+  return true;
+}
 function impact(
   room: WorldRoom,
   state: WorldState,
@@ -501,10 +612,25 @@ function damage(
   kind: "direct" | "splash" | "collision" | "environmental",
   radius?: number,
 ) {
+  const weaponPowerup =
+    (kind === "direct" || kind === "splash") && state.players.has(attacker);
+  const instaKill = weaponPowerup
+    ? activePowerup(
+        room.navalRuntime,
+        attacker,
+        "INSTA_KILL",
+        state.simulationTime,
+      )
+    : false;
+  const damageBoost = weaponPowerup
+    ? activePowerup(room.navalRuntime, attacker, "DAMAGE", state.simulationTime)
+      ? (POWERUP_DEFINITIONS.DAMAGE.damageMultiplier ?? 1)
+      : 1
+    : 1;
   const result = calculateDamage(
     {
       kind,
-      baseDamage: amount,
+      baseDamage: instaKill ? boat.maxHealth : amount * damageBoost,
       distance: radius === undefined ? undefined : 0,
       radius,
       attackerId: attacker,
@@ -732,7 +858,10 @@ export function fireProjectile(
       Math.ceil(def.lifetimeSeconds * state.serverTickRateHz),
   });
   state.projectiles.set(id, projectile);
-  r.reloadUntil.set(clientId, now + def.reloadSeconds);
+  const reloadMultiplier = activePowerup(r, clientId, "FIRE_RATE", now)
+    ? (POWERUP_DEFINITIONS.FIRE_RATE.reloadMultiplier ?? 1)
+    : 1;
+  r.reloadUntil.set(clientId, now + def.reloadSeconds * reloadMultiplier);
   boat.velocityX -= direction.x * speed * 0.018;
   boat.velocityZ -= direction.z * speed * 0.018;
   boat.linearSpeed =

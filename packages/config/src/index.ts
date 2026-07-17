@@ -250,8 +250,6 @@ const configSchemaBase = z
         host: z.string().min(1),
         port: z.number().int().min(1).max(65535),
         playground_enabled: z.boolean(),
-        monitoring_enabled: z.boolean(),
-        metrics_enabled: z.boolean(),
         tick_rate_hz: positive,
         fixed_delta_seconds: positive,
         patch_rate_ms: positive,
@@ -285,7 +283,6 @@ const configSchemaBase = z
       .strict(),
     wind: z
       .object({
-        enabled: z.boolean(),
         preset: z.string().min(1),
         direction_mode: z.enum(["fixed", "slow_shifting"]),
         seed: z.number().int(),
@@ -607,7 +604,6 @@ const configSchemaBase = z
         master_volume: z.number().min(0).max(1),
         effects_volume: z.number().min(0).max(1),
         ui_volume: z.number().min(0).max(1),
-        spatial_audio: z.boolean(),
         pitch_variation: z.number().min(0).max(1),
         volume_variation: z.number().min(0).max(1),
         maximum_simultaneous_sounds: z.number().int().positive(),
@@ -659,44 +655,10 @@ const configSchemaBase = z
         explosion_intensity: nonNegative,
       })
       .strict(),
-    ui: z
-      .object({
-        theme: z.string().min(1),
-        show_diagnostics: z.boolean(),
-        show_playground_stats: z.boolean(),
-        sailing_hud: z
-          .object({
-            enabled: z.boolean(),
-            show_wind_direction: z.boolean(),
-            show_relative_wind: z.boolean(),
-            show_wind_speed: z.boolean(),
-            show_gusts: z.boolean(),
-            show_sail_efficiency: z.boolean(),
-            show_propulsion_breakdown: z.boolean(),
-            show_key_hints: z.boolean(),
-          })
-          .strict(),
-        motion: z
-          .object({
-            reduced_motion_available: z.boolean(),
-            default_reduced_motion: z.boolean(),
-          })
-          .strict(),
-        scale: z
-          .object({ default: positive, minimum: positive, maximum: positive })
-          .strict(),
-      })
-      .strict(),
     customization: z
       .object({
-        enabled: z.boolean(),
         sail: z
           .object({
-            enabled: z.boolean(),
-            allow_color: z.boolean(),
-            allow_pattern: z.boolean(),
-            allow_emblem: z.boolean(),
-            allow_rope_color: z.boolean(),
             default_sail_color_id: z.string().min(1),
             default_sail_pattern_id: z.string().min(1),
             default_sail_emblem_id: z.string().min(1),
@@ -794,29 +756,9 @@ const configSchemaBase = z
         ),
       })
       .strict(),
-    feature_flags: z
-      .object({
-        customization: z.boolean(),
-        sailing: z.boolean(),
-        wind: z.boolean(),
-        rowing: z.boolean(),
-        dark_fantasy_ui: z.boolean(),
-        sail_customization: z.boolean(),
-        advanced_water_visuals: z.boolean(),
-        spatial_audio: z.boolean(),
-        development_tuning_panel: z.boolean(),
-      })
-      .strict(),
-    diagnostics: z
-      .object({
-        enabled_in_development: z.boolean(),
-        fps_sample_window_seconds: positive,
-      })
-      .strict(),
     logging: z
       .object({
         level: z.enum(["debug", "info", "warn", "error"]),
-        development_only_payloads: z.boolean(),
       })
       .strict(),
     assets: z
@@ -1205,9 +1147,7 @@ const ENVIRONMENT_MAPPINGS = {
   PORT: ["server", "port", "number"],
   HOST: ["server", "host", "string"],
   LOG_LEVEL: ["logging", "level", "string"],
-  METRICS_ENABLED: ["server", "metrics_enabled", "boolean"],
   PLAYGROUND_ENABLED: ["server", "playground_enabled", "boolean"],
-  MONITORING_ENABLED: ["server", "monitoring_enabled", "boolean"],
   STEAM_APP_ID: ["integrations", "steam_app_id", "number"],
   ALLOWED_ORIGINS: ["security", "allowed_origins", "string"],
   CLIENT_DIST: ["server", "client_dist", "string"],
@@ -1736,7 +1676,6 @@ export interface RuntimeWindPresetDefinition {
 }
 
 export interface RuntimeWindDefinition {
-  enabled: boolean;
   preset: string;
   directionMode: "fixed" | "slow_shifting";
   seed: number;
@@ -1980,7 +1919,6 @@ export function toRuntimeWindDefinition(
   config: GameConfig,
 ): RuntimeWindDefinition {
   return {
-    enabled: config.wind.enabled,
     preset: config.wind.preset,
     directionMode: config.wind.direction_mode,
     seed: config.wind.seed,
@@ -2083,16 +2021,6 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
   return {
     gameVersion: config.game.version,
     protocolVersion: config.game.protocol_version,
-    features: {
-      customization: config.feature_flags.customization,
-      sailing: config.feature_flags.sailing,
-      wind: config.feature_flags.wind,
-      rowing: config.feature_flags.rowing,
-      darkFantasyUi: config.feature_flags.dark_fantasy_ui,
-      sailCustomization: config.feature_flags.sail_customization,
-      advancedWaterVisuals: config.feature_flags.advanced_water_visuals,
-      spatialAudio: config.feature_flags.spatial_audio,
-    },
     networking: {
       inputSendRateHz: config.networking.input_send_rate_hz,
       aimSendRateHz: config.networking.aim_send_rate_hz,
@@ -2297,7 +2225,6 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
       masterVolume: config.audio.master_volume,
       effectsVolume: config.audio.effects_volume,
       uiVolume: config.audio.ui_volume,
-      spatialAudio: config.audio.spatial_audio,
       pitchVariation: config.audio.pitch_variation,
       volumeVariation: config.audio.volume_variation,
       maximumSimultaneousSounds: config.audio.maximum_simultaneous_sounds,
@@ -2338,7 +2265,6 @@ export function createPublicConfig(config: GameConfig): PublicGameConfig {
       trailLifetime: config.combat.trail_lifetime,
       explosionIntensity: config.combat.explosion_intensity,
     },
-    ui: { ...config.ui },
     customization: {
       hullColors: config.customization.hull_colors.map(
         ({ id, display_name, value }) => ({

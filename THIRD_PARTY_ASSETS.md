@@ -13,16 +13,18 @@ Selected runtime assets are copied into `assets/processed/` by `pnpm assets:prep
 | UI Audio         | [kenney.nl/assets/ui-audio](https://kenney.nl/assets/ui-audio)                 | CC0     | UI feedback                                                          |
 | Interface Sounds | [kenney.nl/assets/interface-sounds](https://kenney.nl/assets/interface-sounds) | CC0     | connection feedback                                                  |
 | Impact Sounds    | [kenney.nl/assets/impact-sounds](https://kenney.nl/assets/impact-sounds)       | CC0     | impact feedback                                                      |
+| Metal Plate 02   | [polyhaven.com/a/metal_plate_02](https://polyhaven.com/a/metal_plate_02)       | CC0     | local cannon and metal fitting PBR maps                              |
 
 UI panels and input glyphs remain CSS-native in this pass so the responsive interface does not depend on a large sprite sheet. The UI Pack and Input Prompts archives are inventoried for future selection but are not copied into the production bundle.
 
 The menu sea, ship silhouette, moon, fortress, fog, maritime-chart minimap, compass ornamentation, damage mist, figurehead, lanterns, and HUD instruments are original procedural canvas, Three.js primitive, or CSS work created in this repository. They introduce no additional third-party asset or attribution requirement.
 
 The official Kenney Watercraft Kit and Pirate Kit pages were reviewed for the
-boat and maritime props; both publish their assets under CC0. No unverified
-texture mirror or runtime hotlink was added. Boat wood grain, deck wear, and
-sail cloth use local procedural textures so the game has a safe visual fallback
-when optional assets are unavailable.
+boat and maritime props; both publish their assets under CC0. Poly Haven's
+Metal Plate 02 maps are also bundled locally under CC0; the client does not
+hotlink texture data at runtime. Boat wood grain, deck wear, and sail cloth use
+the verified local PBR maps with procedural fallbacks when optional assets are
+unavailable.
 
 ## Tidefire 2.0 audio layering
 

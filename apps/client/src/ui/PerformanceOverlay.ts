@@ -1,5 +1,6 @@
 import type { PerformanceSnapshot } from "../performance/PerformanceMonitor";
 import { PerformanceMonitor } from "../performance/PerformanceMonitor";
+import { t } from "../i18n";
 
 export interface PerformanceOverlayConfig {
   enabled: boolean;
@@ -31,9 +32,9 @@ export class PerformanceOverlay {
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.monitor = new PerformanceMonitor(this.config.smoothingFactor);
     this.element.className = "performance-overlay";
-    this.element.setAttribute("aria-label", "Performance status");
+    this.element.setAttribute("aria-label", t("Performance status"));
     this.element.append(this.readout);
-    this.readout.textContent = "FPS -- · FRAME -- ms · RTT --";
+    this.readout.textContent = t("FPS -- · FRAME -- ms · RTT --");
     if (!this.config.enabled) this.element.classList.add("hidden");
   }
 

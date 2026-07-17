@@ -9,4 +9,14 @@ export default defineConfig({
     proxy: { "/api": "http://127.0.0.1:2567" },
   },
   preview: { host: "0.0.0.0" },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          colyseus: ["@colyseus/sdk"],
+          three: ["three"],
+        },
+      },
+    },
+  },
 });

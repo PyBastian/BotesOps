@@ -16,7 +16,7 @@ describe("island generation", () => {
     expect(a.length).toBeGreaterThanOrEqual(3);
     for (const island of a) {
       expect(Math.abs(island.centerX) + island.radius).toBeLessThan(135);
-      expect(island.vertices.length).toBeGreaterThanOrEqual(8);
+      expect(island.vertices.length).toBeGreaterThanOrEqual(14);
     }
     const coverage =
       a.reduce((sum, i) => sum + Math.PI * i.radius * i.radius, 0) /

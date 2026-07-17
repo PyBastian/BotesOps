@@ -32,6 +32,7 @@ export class MenuScene {
     selection: PlayerLoadoutSelection = DEFAULT_PLAYER_LOADOUT,
     publicConfig?: PublicGameConfig,
     private forceReducedMotion = false,
+    private readonly mobile = false,
   ) {
     this.pendingSelection = selection;
     this.element.className = "menu-scene";
@@ -118,7 +119,7 @@ export class MenuScene {
         this.pendingSelection,
         publicConfig,
         this.forceReducedMotion,
-        { menu: true },
+        { menu: true, mobile: this.mobile },
       );
       this.preview = preview;
       preview.updateConfiguration(this.pendingConfiguration);

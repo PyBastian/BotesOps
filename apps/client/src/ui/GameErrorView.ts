@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export class GameErrorView {
   readonly element = document.createElement("section");
 
@@ -10,19 +12,19 @@ export class GameErrorView {
     this.element.className = "game-error";
     this.element.setAttribute("role", "alert");
     const heading = document.createElement("h1");
-    heading.textContent = "The arena could not be rendered";
+    heading.textContent = t("The arena could not be rendered");
     const copy = document.createElement("p");
     copy.textContent = message;
     const subsystem = document.createElement("strong");
-    subsystem.textContent = "Gameplay renderer";
+    subsystem.textContent = t("Gameplay renderer");
     const actions = document.createElement("div");
     actions.className = "game-error-actions";
     const retryButton = document.createElement("button");
-    retryButton.textContent = "Retry arena";
+    retryButton.textContent = t("Retry arena");
     retryButton.addEventListener("click", retry);
     const leaveButton = document.createElement("button");
     leaveButton.className = "danger";
-    leaveButton.textContent = "Return to menu";
+    leaveButton.textContent = t("Return to menu");
     leaveButton.addEventListener("click", leave);
     actions.append(retryButton, leaveButton);
     this.element.append(heading, subsystem, copy, actions);

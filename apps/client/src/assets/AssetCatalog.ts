@@ -1,12 +1,3 @@
-export type AssetPriority = "CRITICAL" | "VISIBLE_SOON" | "DEFERRED";
-export type AssetQualityTier = "ALL" | "MEDIUM" | "HIGH";
-export type AssetBundle =
-  | "menu"
-  | "player-boat"
-  | "combat"
-  | "environment-decoration"
-  | "workshop";
-
 export interface ModelAssetDefinition {
   id: string;
   type: "model";
@@ -17,12 +8,6 @@ export interface ModelAssetDefinition {
   rotation: { x: number; y: number; z: number };
   castShadow: boolean;
   receiveShadow: boolean;
-  required: boolean;
-  fallback: "procedural-boat" | "procedural-cannon" | null;
-  priority: AssetPriority;
-  qualityTier: AssetQualityTier;
-  supportsLod: boolean;
-  supportsInstancing: boolean;
 }
 
 export const assetCatalog = {
@@ -36,12 +21,6 @@ export const assetCatalog = {
     rotation: { x: 0, y: 0, z: 0 },
     castShadow: true,
     receiveShadow: true,
-    required: true,
-    fallback: "procedural-boat",
-    priority: "CRITICAL",
-    qualityTier: "ALL",
-    supportsLod: false,
-    supportsInstancing: false,
   },
   cannon: {
     id: "cannon",
@@ -53,12 +32,6 @@ export const assetCatalog = {
     rotation: { x: 0, y: 0, z: 0 },
     castShadow: true,
     receiveShadow: true,
-    required: true,
-    fallback: "procedural-cannon",
-    priority: "CRITICAL",
-    qualityTier: "ALL",
-    supportsLod: false,
-    supportsInstancing: false,
   },
   "island-rock": {
     id: "island-rock",
@@ -70,12 +43,6 @@ export const assetCatalog = {
     rotation: { x: 0, y: 0, z: 0 },
     castShadow: true,
     receiveShadow: true,
-    required: false,
-    fallback: null,
-    priority: "DEFERRED",
-    qualityTier: "MEDIUM",
-    supportsLod: true,
-    supportsInstancing: true,
   },
   "island-palm": {
     id: "island-palm",
@@ -87,26 +54,10 @@ export const assetCatalog = {
     rotation: { x: 0, y: 0, z: 0 },
     castShadow: true,
     receiveShadow: true,
-    required: false,
-    fallback: null,
-    priority: "DEFERRED",
-    qualityTier: "HIGH",
-    supportsLod: true,
-    supportsInstancing: true,
   },
 } as const satisfies Record<string, ModelAssetDefinition>;
 
 export type AssetId = keyof typeof assetCatalog;
-
-export const assetBundles = {
-  menu: [] as AssetId[],
-  "player-boat": ["boat-speed-a"],
-  combat: ["cannon"],
-  "environment-decoration": ["island-rock", "island-palm"],
-  workshop: ["boat-speed-a", "cannon"],
-} satisfies Record<AssetBundle, AssetId[]>;
-
-export const fallbackForAsset = (id: AssetId) => assetCatalog[id].fallback;
 
 export interface BoatVisualDefinition {
   modelAssetId: AssetId;

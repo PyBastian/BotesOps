@@ -37,3 +37,8 @@ export interface BoatLandImpactMessage {
   normalX: number;
   normalZ: number;
 }
+export interface PowerupCollectedMessage {
+  playerId: string;
+  powerupId: import("../naval/powerups.js").PowerupKind;
+  durationSeconds: number;
+}

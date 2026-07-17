@@ -10,7 +10,7 @@ describe("player profile settings", () => {
       loadout: structuredClone(DEFAULT_PLAYER_LOADOUT),
       audioSettings: { masterVolume: 0.4 },
     });
-    expect(profile.version).toBe(3);
+    expect(profile.version).toBe(4);
     expect(profile.displayName).toBe("The Cartographer");
     expect(profile.audioSettings.masterVolume).toBe(0.4);
     expect(profile.minimapSettings.orientation).toBe("HEADING_UP");
@@ -27,6 +27,29 @@ describe("player profile settings", () => {
     expect(profile.minimapSettings.orientation).toBe("HEADING_UP");
     expect(profile.audioSettings.masterVolume).toBe(1);
     expect(profile.audioSettings.effectsVolume).toBe(1);
+  });
+
+  it("adds safe mobile defaults while migrating older profiles", () => {
+    const profile = parsePlayerProfile({
+      version: 3,
+      loadout: structuredClone(DEFAULT_PLAYER_LOADOUT),
+      mobileControls: {
+        layout: "LEFT_HANDED",
+        uiScale: 4,
+        opacity: -1,
+        aimSensitivity: 0.1,
+        hapticsEnabled: false,
+      },
+    });
+    expect(profile.version).toBe(4);
+    expect(profile.mobileControls).toMatchObject({
+      layout: "LEFT_HANDED",
+      uiScale: 1.25,
+      opacity: 0.45,
+      aimSensitivity: 0.5,
+      hapticsEnabled: false,
+      autoFullscreen: true,
+    });
   });
 
   it("falls back when the stored profile is invalid", () => {

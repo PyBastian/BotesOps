@@ -45,8 +45,6 @@ No direct TypeScript import cycle was found in the main client path. The depende
 
 ## Duplicated systems, dead code, and wrappers
 
-- `apps/client/src/game/GameClient.ts` only re-exports `GameSession` and is a compatibility wrapper.
-- `apps/client/src/input/InputManager.ts` is a separate generic pointer helper while the active naval path uses `BoatInputManager`; it is not on the gameplay path.
 - `MenuScene` and `CustomizationPreviewRenderer` each own their own renderer loop, resize, and disposal lifecycle. This is valid for separate previews but duplicates lifecycle mechanics.
 - The renderer keeps procedural fallbacks and asset metadata for required boat/cannon models; these are intentional safety paths, not dead code.
 - Optional decoration loading is intentionally separate from required map entry and should remain non-blocking.

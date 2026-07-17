@@ -5,6 +5,7 @@ import {
   type SailImageMime,
   type SailImageLimits,
 } from "./SailImageProcessor";
+import { t } from "../i18n";
 
 export const SAIL_IMAGE_FIT_MODES = [
   "COVER",
@@ -83,16 +84,18 @@ export class SailImageUpload {
     const heading = document.createElement("div");
     heading.className = "custom-sail-heading";
     const title = document.createElement("strong");
-    title.textContent = "Custom Sail Image";
+    title.textContent = t("Custom Sail Image");
     const note = document.createElement("small");
-    note.textContent = "PNG, JPEG, or WebP · processed locally before upload";
+    note.textContent = t(
+      "PNG, JPEG, or WebP · processed locally before upload",
+    );
     heading.append(title, note);
 
     this.input.type = "file";
     this.input.accept = ".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
     this.input.className = "visually-hidden";
     this.input.tabIndex = -1;
-    this.input.setAttribute("aria-label", "Choose a custom sail image");
+    this.input.setAttribute("aria-label", t("Choose a custom sail image"));
     this.input.onchange = () => {
       const file = this.input.files?.[0];
       if (file) void this.process(file);
@@ -101,8 +104,11 @@ export class SailImageUpload {
     this.drop.className = "sail-drop-zone";
     this.drop.tabIndex = 0;
     this.drop.setAttribute("role", "button");
-    this.drop.setAttribute("aria-label", "Drop a sail image or choose a file");
-    this.drop.textContent = "Drop image here or choose file";
+    this.drop.setAttribute(
+      "aria-label",
+      t("Drop a sail image or choose a file"),
+    );
+    this.drop.textContent = t("Drop image here or choose file");
     this.drop.onclick = () => this.input.click();
     this.drop.onkeydown = (event) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -123,7 +129,7 @@ export class SailImageUpload {
     };
 
     this.previewFrame.className = "sail-image-preview";
-    this.preview.alt = "Custom sail crop preview";
+    this.preview.alt = t("Custom sail crop preview");
     this.preview.hidden = true;
     this.previewFrame.append(this.preview);
     this.metadata.className = "sail-image-metadata";
@@ -134,22 +140,22 @@ export class SailImageUpload {
     this.controls.className = "sail-image-controls";
     this.controls.append(this.selectField());
     this.controls.append(
-      this.rangeField("Scale", "scale", 0.25, 4, 0.01),
-      this.rangeField("Horizontal position", "offsetX", -1, 1, 0.01),
-      this.rangeField("Vertical position", "offsetY", -1, 1, 0.01),
-      this.rangeField("Rotation", "rotation", -180, 180, 1),
-      this.rangeField("Opacity", "opacity", 0, 1, 0.01),
-      this.checkField("Mirror horizontally", this.mirrorX, "mirrorX"),
-      this.checkField("Mirror vertically", this.mirrorY, "mirrorY"),
+      this.rangeField(t("Scale"), "scale", 0.25, 4, 0.01),
+      this.rangeField(t("Horizontal position"), "offsetX", -1, 1, 0.01),
+      this.rangeField(t("Vertical position"), "offsetY", -1, 1, 0.01),
+      this.rangeField(t("Rotation"), "rotation", -180, 180, 1),
+      this.rangeField(t("Opacity"), "opacity", 0, 1, 0.01),
+      this.checkField(t("Mirror horizontally"), this.mirrorX, "mirrorX"),
+      this.checkField(t("Mirror vertically"), this.mirrorY, "mirrorY"),
       this.checkField(
-        "Preserve image colors",
+        t("Preserve image colors"),
         this.preserveColors,
         "preserveColors",
       ),
     );
 
     this.tint = new ColorPicker({
-      label: "Image tint",
+      label: t("Image tint"),
       value: this.value?.tint,
       defaultValue: "#FFFFFF",
       recentLimit: options.recentColorCount,
@@ -162,9 +168,9 @@ export class SailImageUpload {
     const actions = document.createElement("div");
     actions.className = "sail-upload-actions";
     actions.append(
-      actionButton("Replace", () => this.input.click()),
-      actionButton("Remove", () => this.remove()),
-      actionButton("Reset adjustments", () => this.resetAdjustments()),
+      actionButton(t("Replace"), () => this.input.click()),
+      actionButton(t("Remove"), () => this.remove()),
+      actionButton(t("Reset adjustments"), () => this.resetAdjustments()),
     );
     this.element.append(
       heading,
@@ -216,7 +222,7 @@ export class SailImageUpload {
     this.request?.abort();
     const request = new AbortController();
     this.request = request;
-    this.setStatus("Processing image…", false, true);
+    this.setStatus(t("Processing image…"), false, true);
     try {
       if (
         this.options.allowedMimeTypes?.length &&
@@ -235,7 +241,7 @@ export class SailImageUpload {
       this.preview.hidden = false;
       this.metadata.textContent = `${image.filename} · ${image.sourceWidth}×${image.sourceHeight} · ${formatBytes(image.sourceBytes)} → ${image.width}×${image.height} · ${formatBytes(image.processedBytes)} · ${image.hash.slice(0, 10)}…`;
       this.updatePreview();
-      this.setStatus("Uploading sanitized image…", false, true);
+      this.setStatus(t("Uploading sanitized image…"), false, true);
 
       const response = await fetch(
         this.options.uploadUrl ?? "/api/sail-assets",
@@ -273,12 +279,12 @@ export class SailImageUpload {
       };
       this.syncControls();
       this.options.onChange({ ...this.value });
-      this.setStatus("Custom sail uploaded.");
+      this.setStatus(t("Custom sail uploaded."));
       this.options.onSuccess?.();
     } catch (error) {
       if (request.signal.aborted || this.disposed) return;
       this.setStatus(
-        error instanceof Error ? error.message : "Image upload failed.",
+        error instanceof Error ? t(error.message) : t("Image upload failed."),
         true,
       );
       this.options.onError?.();
@@ -291,17 +297,19 @@ export class SailImageUpload {
     const label = document.createElement("label");
     label.className = "workshop-field";
     const caption = document.createElement("span");
-    caption.textContent = "Fit";
+    caption.textContent = t("Fit");
     const modes = this.options.fitModes?.length
       ? this.options.fitModes
       : SAIL_IMAGE_FIT_MODES;
     for (const mode of modes) {
       const option = document.createElement("option");
       option.value = mode;
-      option.textContent = mode
-        .toLowerCase()
-        .replaceAll("_", " ")
-        .replace(/^./, (letter) => letter.toUpperCase());
+      option.textContent = t(
+        mode
+          .toLowerCase()
+          .replaceAll("_", " ")
+          .replace(/^./, (letter) => letter.toUpperCase()),
+      );
       this.fit.append(option);
     }
     this.fit.onchange = () =>
@@ -366,7 +374,7 @@ export class SailImageUpload {
     this.metadata.textContent = "";
     this.input.value = "";
     this.options.onChange(undefined);
-    this.setStatus("Custom sail removed.");
+    this.setStatus(t("Custom sail removed."));
     this.syncControls();
   }
 
@@ -376,7 +384,7 @@ export class SailImageUpload {
     this.options.onChange({ ...this.value });
     this.syncControls();
     this.updatePreview();
-    this.setStatus("Image adjustments reset.");
+    this.setStatus(t("Image adjustments reset."));
   }
 
   private syncControls() {
@@ -411,7 +419,7 @@ export class SailImageUpload {
         : value.fit === "STRETCH"
           ? "fill"
           : "cover";
-    this.preview.style.transform = `translate(${value.offsetX * 45}%, ${value.offsetY * 45}%) rotate(${value.rotation}deg) scale(${value.scale * (value.mirrorX ? -1 : 1)}, ${value.scale * (value.mirrorY ? -1 : 1)})`;
+    this.preview.style.transform = `translate(${value.offsetX * 50}%, ${value.offsetY * 50}%) rotate(${value.rotation}deg) scale(${value.scale * (value.mirrorX ? -1 : 1)}, ${value.scale * (value.mirrorY ? -1 : 1)})`;
     this.preview.style.opacity = String(value.opacity);
     this.previewFrame.style.setProperty(
       "--sail-image-tint",
@@ -424,7 +432,7 @@ export class SailImageUpload {
   }
 
   private setStatus(message: string, error = false, loading = false) {
-    this.status.textContent = message;
+    this.status.textContent = t(message);
     this.status.classList.toggle("error", error);
     this.element.classList.toggle("loading", loading);
   }

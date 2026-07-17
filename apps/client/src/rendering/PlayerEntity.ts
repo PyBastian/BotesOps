@@ -13,10 +13,13 @@ import {
   RepeatWrapping,
   RingGeometry,
   Shape,
+  ShapeGeometry,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  Texture,
+  TextureLoader,
   type Material,
   type Object3D,
 } from "three";
@@ -112,6 +115,60 @@ function woodMaterial(color: number, roughness = 0.88) {
   });
 }
 
+let realisticWoodMaps:
+  | { map: Texture; normalMap: Texture; roughnessMap: Texture }
+  | undefined;
+
+function loadRealisticWoodMaps() {
+  if (realisticWoodMaps || typeof document === "undefined")
+    return realisticWoodMaps;
+  const loader = new TextureLoader();
+  const map = loader.load("/assets/textures/wood/brown_planks_03_diff_1k.jpg");
+  const normalMap = loader.load(
+    "/assets/textures/wood/brown_planks_03_nor_gl_1k.jpg",
+  );
+  const roughnessMap = loader.load(
+    "/assets/textures/wood/brown_planks_03_rough_1k.jpg",
+  );
+  for (const texture of [map, normalMap, roughnessMap]) {
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.repeat.set(2.4, 2.4);
+    texture.anisotropy = 4;
+  }
+  map.colorSpace = SRGBColorSpace;
+  realisticWoodMaps = { map, normalMap, roughnessMap };
+  return realisticWoodMaps;
+}
+
+let realisticMetalMaps:
+  | { map: Texture; normalMap: Texture; roughnessMap: Texture }
+  | undefined;
+
+function loadRealisticMetalMaps() {
+  if (realisticMetalMaps || typeof document === "undefined")
+    return realisticMetalMaps;
+  const loader = new TextureLoader();
+  const map = loader.load(
+    "/assets/textures/metal/metal_plate_02/metal_plate_02_diff_1k.jpg",
+  );
+  const normalMap = loader.load(
+    "/assets/textures/metal/metal_plate_02/metal_plate_02_nor_gl_1k.png",
+  );
+  const roughnessMap = loader.load(
+    "/assets/textures/metal/metal_plate_02/metal_plate_02_rough_1k.jpg",
+  );
+  for (const texture of [map, normalMap, roughnessMap]) {
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.repeat.set(1.4, 1.4);
+    texture.anisotropy = 4;
+  }
+  map.colorSpace = SRGBColorSpace;
+  realisticMetalMaps = { map, normalMap, roughnessMap };
+  return realisticMetalMaps;
+}
+
 function fallbackBoat() {
   const group = new Group();
   const hullMaterial = woodMaterial(0x593522);
@@ -171,6 +228,7 @@ function fallbackBoat() {
 
 function fallbackCannon() {
   const group = new Group();
+  group.name = "FallbackCannon";
   const metal = new MeshStandardMaterial({
     color: 0x182732,
     roughness: 0.34,
@@ -178,10 +236,13 @@ function fallbackCannon() {
   });
   const wood = new MeshStandardMaterial({ color: 0x6f432e, roughness: 0.72 });
   const base = new Mesh(new CylinderGeometry(0.56, 0.68, 0.3, 12), wood);
+  base.name = "CannonWoodBase";
   const barrel = new Mesh(new CylinderGeometry(0.13, 0.19, 1.45, 10), metal);
+  barrel.name = "CannonBarrel";
   barrel.rotation.x = Math.PI / 2;
   barrel.position.z = 0.68;
   const collar = new Mesh(new CylinderGeometry(0.2, 0.2, 0.22, 10), metal);
+  collar.name = "CannonCollar";
   collar.rotation.x = Math.PI / 2;
   collar.position.z = 0.28;
   group.add(base, barrel, collar);
@@ -315,6 +376,7 @@ export class PlayerEntity {
   private readonly muzzlePoint = new Group();
   private readonly mastRoot = new Group();
   private readonly boomPivot = new Group();
+  private readonly windPennant: Mesh;
   private readonly sailMesh: Mesh;
   private readonly furledSail: Mesh;
   private readonly oars: Mesh[] = [];
@@ -325,6 +387,8 @@ export class PlayerEntity {
   private readonly muzzleShockwave: Mesh;
   private readonly muzzleSparks: Mesh[] = [];
   private readonly damageSmoke: Mesh;
+  private readonly damageLight: PointLight;
+  private readonly damageEmbers: Mesh[] = [];
   private readonly wakeRoot = new Group();
   private readonly wakeMeshes: Mesh[] = [];
   private readonly spray: Mesh[] = [];
@@ -341,6 +405,7 @@ export class PlayerEntity {
   private cosmeticsKey = "";
   private targetCannonYaw = 0;
   private targetCannonPitch = 0.35;
+  private cannonCharge = 0;
   private recoil = 0;
   private flashAge = 1;
   private targetSailDeployment = 0;
@@ -349,6 +414,9 @@ export class PlayerEntity {
   private velocityY = 0;
   private velocityZ = 0;
   private turnRate = 0;
+  private rowingForce = 0;
+  private damageLevel = 0;
+  private readonly animationPhase: number;
   private alive = true;
   private connected = true;
   private wind: WindState = {
@@ -364,6 +432,11 @@ export class PlayerEntity {
     local: boolean,
     private readonly publicConfig?: PublicGameConfig,
   ) {
+    const firstIdCode = player.id.charCodeAt(0) || 0;
+    const lastIdCode =
+      player.id.charCodeAt(Math.max(0, player.id.length - 1)) || 0;
+    this.animationPhase =
+      (firstIdCode * 0.17 + lastIdCode * 0.31) % (Math.PI * 2);
     this.root.name = "BoatEntityRoot";
     this.visualTiltRoot.name = "VisualTiltRoot";
     this.boatModel.name = "ImportedBoatModel";
@@ -405,6 +478,8 @@ export class PlayerEntity {
       ),
       new MeshStandardMaterial({
         color: 0xd9d1bd,
+        emissive: 0x2a4247,
+        emissiveIntensity: 0.24,
         roughness: 0.92,
         side: 2,
         transparent: true,
@@ -413,6 +488,22 @@ export class PlayerEntity {
     );
     this.sailMesh.position.set(0, 2.25, -0.12);
     this.sailMesh.name = "SailMesh";
+    const pennantShape = new Shape();
+    pennantShape.moveTo(0, 0.09);
+    pennantShape.lineTo(0.78, 0);
+    pennantShape.lineTo(0, -0.2);
+    pennantShape.closePath();
+    this.windPennant = new Mesh(
+      new ShapeGeometry(pennantShape),
+      new MeshBasicMaterial({
+        color: 0xd95858,
+        transparent: true,
+        opacity: 0.92,
+        side: 2,
+      }),
+    );
+    this.windPennant.name = "WindPennant";
+    this.windPennant.position.set(0, 4.82, -0.13);
     this.sailReefBand = new Mesh(
       new BoxGeometry(SAIL_WIDTH, 0.12, 0.05),
       new MeshStandardMaterial({
@@ -442,6 +533,7 @@ export class PlayerEntity {
       this.sailMesh,
       this.sailReefBand,
       this.furledSail,
+      this.windPennant,
     );
     for (const side of [-1, 1]) {
       const oar = new Mesh(
@@ -526,6 +618,22 @@ export class PlayerEntity {
     );
     this.damageSmoke.position.set(0, 2.1, -0.35);
     this.damageSmoke.visible = false;
+    this.damageLight = new PointLight(0xff5528, 0, 5, 2);
+    this.damageLight.position.set(0, 1.55, -0.35);
+    const emberGeometry = new SphereGeometry(0.065, 5, 4);
+    for (let index = 0; index < 7; index++) {
+      const ember = new Mesh(
+        emberGeometry,
+        new MeshBasicMaterial({
+          color: index % 2 ? 0xff7b32 : 0xffd27a,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      ember.visible = false;
+      this.damageEmbers.push(ember);
+    }
 
     const wakeMaterial = new MeshBasicMaterial({
       color: 0xd9f8f1,
@@ -570,6 +678,8 @@ export class PlayerEntity {
     this.root.add(
       this.visualTiltRoot,
       this.damageSmoke,
+      this.damageLight,
+      ...this.damageEmbers,
       this.wakeRoot,
       label(player.displayName),
     );
@@ -637,6 +747,7 @@ export class PlayerEntity {
     const proceduralWood = Boolean(
       this.boatModel.getObjectByName("FallbackBoatHull"),
     );
+    const woodMaps = loadRealisticWoodMaps();
     this.boatModel.traverse((object) => {
       const mesh = object as Object3D & { material?: Material | Material[] };
       const materials = Array.isArray(mesh.material)
@@ -646,19 +757,13 @@ export class PlayerEntity {
           : [];
       for (const material of materials) {
         const pbr = material as MeshStandardMaterial;
-        if (
+        const woodSurface =
           proceduralWood &&
-          ["FallbackBoatHull", "InnerHull", "Deck"].includes(object.name)
-        ) {
-          pbr.map?.dispose();
-          pbr.map = woodTexture(
-            object.name === "Deck"
-              ? deckColor
-              : colorValue(profile.hullColor, woodTone(profile.hullColorId)),
-          );
-          pbr.color.setHex(0xffffff);
-          pbr.needsUpdate = true;
-        } else pbr.color?.setHex(hullColor);
+          ["FallbackBoatHull", "InnerHull", "Deck"].includes(object.name);
+        const paintedColor =
+          object.name === "Deck" || /deck|floor|plank/i.test(object.name)
+            ? deckColor
+            : hullColor;
         if ("roughness" in pbr)
           pbr.roughness = proceduralWood
             ? object.name === "Deck"
@@ -669,6 +774,24 @@ export class PlayerEntity {
           pbr.metalness = proceduralWood ? 0.03 : materialProfile.metalness;
         if ("envMapIntensity" in pbr)
           pbr.envMapIntensity = materialProfile.envMapIntensity;
+        if (woodMaps && (!proceduralWood || woodSurface)) {
+          if (woodSurface && pbr.map && pbr.map !== woodMaps.map)
+            pbr.map.dispose();
+          pbr.map = woodMaps.map;
+          pbr.normalMap = woodMaps.normalMap;
+          pbr.roughnessMap = woodMaps.roughnessMap;
+          pbr.color?.setHex(paintedColor);
+          pbr.normalScale.set(0.22, 0.22);
+          pbr.needsUpdate = true;
+        } else if (woodSurface) {
+          pbr.map = woodTexture(
+            object.name === "Deck"
+              ? deckColor
+              : colorValue(profile.hullColor, woodTone(profile.hullColorId)),
+          );
+          pbr.color.setHex(0xffffff);
+          pbr.needsUpdate = true;
+        } else pbr.color?.setHex(paintedColor);
       }
     });
     const sailMaterial = this.sailMesh.material as MeshStandardMaterial;
@@ -702,6 +825,7 @@ export class PlayerEntity {
     const finish =
       WEAPON_FINISHES.find((item) => item.id === profile.weaponFinishId) ??
       WEAPON_FINISHES[0]!;
+    const metalMaps = loadRealisticMetalMaps();
     this.cannonPitch.traverse((object) => {
       const mesh = object as Object3D & { material?: Material | Material[] };
       const materials = Array.isArray(mesh.material)
@@ -711,12 +835,22 @@ export class PlayerEntity {
           : [];
       for (const material of materials) {
         const pbr = material as MeshStandardMaterial;
-        if ("roughness" in pbr) {
-          pbr.color?.setHex(colorValue(profile.weaponColor, finish.value));
-          pbr.roughness = finish.roughness;
-          pbr.metalness = finish.metalness;
-          pbr.envMapIntensity = finish.envMapIntensity;
+        if (!("roughness" in pbr)) return;
+        const materialKey = `${object.name} ${material.name}`.toLowerCase();
+        const isMetal =
+          !/wood|base/.test(materialKey) &&
+          /cannon|barrel|collar|metal|iron|steel/.test(materialKey);
+        if (metalMaps && isMetal) {
+          pbr.map = metalMaps.map;
+          pbr.normalMap = metalMaps.normalMap;
+          pbr.roughnessMap = metalMaps.roughnessMap;
+          pbr.normalScale.set(0.34, 0.34);
         }
+        pbr.color?.setHex(colorValue(profile.weaponColor, finish.value));
+        pbr.roughness = finish.roughness;
+        pbr.metalness = finish.metalness;
+        pbr.envMapIntensity = finish.envMapIntensity;
+        pbr.needsUpdate = Boolean(metalMaps && isMetal);
       }
     });
     const custom = sailProfile.customSail;
@@ -783,6 +917,7 @@ export class PlayerEntity {
     this.velocityY = player.velocityY;
     this.velocityZ = player.velocityZ;
     this.turnRate = player.yawVelocity;
+    this.rowingForce = player.rowingForce;
     this.alive = player.alive;
     this.connected = player.connected;
     this.setCosmetics(
@@ -827,9 +962,10 @@ export class PlayerEntity {
     const damage =
       1 -
       Math.max(0, Math.min(1, player.health / Math.max(1, player.maxHealth)));
-    this.damageSmoke.visible = player.alive && damage > 0.28;
+    this.damageLevel = damage;
+    this.damageSmoke.visible = damage > 0.18;
     const smokeMaterial = this.damageSmoke.material as MeshBasicMaterial;
-    smokeMaterial.opacity = Math.max(0, (damage - 0.28) * 0.48);
+    smokeMaterial.opacity = Math.max(0, (damage - 0.18) * 0.58);
     smokeMaterial.color.setHex(damage > 0.72 ? 0x563126 : 0x2a3033);
     this.damageSmoke.scale.setScalar(0.65 + damage * 0.9);
     const opacityKey = `${player.connected}:${player.invulnerable}`;
@@ -863,6 +999,8 @@ export class PlayerEntity {
     state: ChargeIndicatorState,
     reducedMotion = false,
   ) {
+    this.cannonCharge =
+      state === "HIDDEN" ? 0 : Math.max(0, Math.min(1, charge));
     this.chargeIndicator?.set(
       charge,
       this.alive && this.connected ? state : "HIDDEN",
@@ -872,10 +1010,24 @@ export class PlayerEntity {
 
   step(dt: number) {
     const smoothing = 1 - Math.exp(-14 * dt);
+    const simulationTime = this.wind.simulationTime;
     this.cannonYaw.rotation.y +=
       angleDelta(this.targetCannonYaw, this.cannonYaw.rotation.y) * smoothing;
     this.cannonPitch.rotation.x +=
-      (-this.targetCannonPitch - this.cannonPitch.rotation.x) * smoothing;
+      (-this.targetCannonPitch +
+        this.recoil * 0.055 -
+        this.cannonPitch.rotation.x) *
+      smoothing;
+    const cannonSway =
+      Math.sin(simulationTime * 2.4 + this.animationPhase) * 0.006 +
+      Math.sin(simulationTime * 5.2 + this.animationPhase * 1.7) * 0.002;
+    this.cannonYaw.rotation.z = cannonSway * 0.35;
+    this.cannonPitch.rotation.z =
+      cannonSway +
+      this.recoil * 0.032 +
+      Math.sin(simulationTime * 12 + this.animationPhase) *
+        this.cannonCharge *
+        0.006;
     this.recoil = Math.max(0, this.recoil - dt * 5);
     this.cannonPitch.position.z = -this.recoil * 0.2;
     this.sailDeployment +=
@@ -900,17 +1052,60 @@ export class PlayerEntity {
       this.root.rotation.y,
     );
     const boatVisual = this.publicConfig?.boatVisual;
+    const sailVisual = this.publicConfig?.sailing.visual;
     const response = sailResponse(
       apparent,
       deployment,
       (boatVisual?.sailBillow ?? 0.32) / 18.8,
-      ((boatVisual?.boomLimitDegrees ?? 55) * Math.PI) / 180,
+      ((sailVisual?.maximumBoomAngleDeg ?? boatVisual?.boomLimitDegrees ?? 55) *
+        Math.PI) /
+        180,
       boatVisual?.sailBillow ?? 0.32,
     );
-    const windAngle = apparent.relativeAngle;
+    const windPulse =
+      0.5 +
+      0.5 *
+        Math.sin(
+          simulationTime * (2.1 + Math.min(1.2, apparent.speed * 0.08)) +
+            this.animationPhase * 1.3,
+        );
+    sailMaterial.emissiveIntensity =
+      0.18 + response.pressure * 0.16 + response.luffAmount * 0.06;
+    this.windPennant.visible = this.alive && apparent.speed > 0.35;
+    this.windPennant.scale.set(
+      -response.windSide * (0.72 + Math.min(0.9, apparent.speed * 0.075)),
+      0.8 + response.pressure * 0.25 + response.luffAmount * 0.12,
+      1,
+    );
+    this.windPennant.rotation.z =
+      response.windSide * (0.04 + Math.min(0.22, apparent.speed * 0.018)) +
+      Math.sin(
+        simulationTime * (7.5 + apparent.speed * 0.2) + this.animationPhase,
+      ) *
+        (0.02 + response.pressure * 0.035 + response.luffAmount * 0.075);
+    const boomSmoothing = sailVisual?.boomSmoothing ?? 0.12;
     this.boomPivot.rotation.y +=
       (response.boomAngle - this.boomPivot.rotation.y) *
-      (1 - Math.exp(-6 * dt));
+      (1 - Math.exp(-Math.max(1, boomSmoothing * 60) * dt));
+    const mastBend =
+      response.windSide *
+      (sailVisual?.strongWindBendStrength ?? 0.32) *
+      response.pressure *
+      deployment *
+      (0.35 + Math.min(0.65, apparent.speed / 12));
+    this.mastRoot.rotation.z +=
+      (mastBend - this.mastRoot.rotation.z) *
+      (1 - Math.exp(-Math.max(1, boomSmoothing * 42) * dt));
+    this.sailMesh.rotation.y =
+      Math.sin(simulationTime * 1.7 + response.windSide) *
+        response.pressure *
+        deployment *
+        0.035 +
+      Math.sin(
+        simulationTime * (5.8 + apparent.speed * 0.24) + this.animationPhase,
+      ) *
+        response.luffAmount *
+        0.08;
     const geometry = this.sailMesh.geometry;
     const positions = geometry.getAttribute("position");
     const halfWidth = SAIL_WIDTH / 2;
@@ -929,43 +1124,150 @@ export class PlayerEntity {
         Math.sin(normalizedY * Math.PI);
       const flutterStrength = luff
         ? (boatVisual?.sailLuff ?? 0.3) * 0.32
-        : (boatVisual?.sailFlutter ?? 0.12) * 0.21;
+        : (sailVisual?.sailFlutterStrength ?? boatVisual?.sailFlutter ?? 0.12) *
+          0.21;
       const flutter =
         Math.sin(
-          this.wind.simulationTime * (luff ? 8.5 : 3.2) +
+          simulationTime *
+            (sailVisual?.sailFlutterSpeed ?? (luff ? 8.5 : 3.2)) *
+            (luff ? 1.65 : 1) +
             normalizedX * 4.4 +
             normalizedY * 2.1,
-        ) * flutterStrength;
+        ) *
+        flutterStrength *
+        (0.45 + response.pressure * 0.75) *
+        (luff ? 1 : 0.42);
+      const luffFlutter =
+        Math.sin(
+          simulationTime * (9 + Math.min(3, apparent.speed * 0.25)) +
+            normalizedX * 7.5 +
+            normalizedY * 3.2 +
+            this.animationPhase,
+        ) *
+        (0.018 + Math.min(0.032, apparent.speed * 0.003)) *
+        (0.35 + response.luffAmount * 0.95) *
+        (0.35 + normalizedY * 0.65);
+      const pressureRipple =
+        Math.sin(
+          simulationTime * 3.4 +
+            normalizedX * 3.5 +
+            normalizedY * 2.8 +
+            this.animationPhase,
+        ) *
+        response.pressure *
+        (0.008 + windPulse * 0.012) *
+        clothShape;
+      const snap =
+        Math.sin(simulationTime * 7.5 + normalizedX * 6.2) *
+        response.pressure *
+        (0.03 + windPulse * 0.012) *
+        normalizedY;
       positions.setZ(
         index,
-        Math.sign(windAngle || 1) * billow * clothShape + flutter * deployment,
+        response.windSide *
+          billow *
+          (0.92 + response.pressure * 0.1 + windPulse * 0.06) *
+          clothShape +
+          flutter * deployment +
+          luffFlutter * response.luffAmount * deployment +
+          pressureRipple * deployment +
+          snap * deployment,
       );
       uvs.setY(index, 1 - (1 - normalizedY) * deployment);
     }
     positions.needsUpdate = true;
     uvs.needsUpdate = true;
+    const motion = Math.min(1, apparent.speed / 12);
+    const bob =
+      Math.sin(simulationTime * 1.55 + this.animationPhase) *
+        (0.028 + motion * 0.028) +
+      Math.sin(simulationTime * 3.1 + this.animationPhase * 1.7) * 0.012;
+    this.visualTiltRoot.position.y = this.alive ? bob : -1.5;
+    const damagePulse =
+      this.damageLevel *
+      (0.72 + Math.max(0, Math.sin(simulationTime * 5.2)) * 0.28);
     this.damageSmoke.position.y =
-      2.05 + Math.sin(this.wind.simulationTime * 1.4) * 0.12;
+      (this.alive ? 2.05 : 0.95) + Math.sin(simulationTime * 1.4) * 0.12;
+    const smokeDrift = Math.min(0.18, apparent.speed * 0.012);
+    this.damageSmoke.position.x =
+      (apparent.x / Math.max(1, apparent.speed)) * smokeDrift +
+      Math.sin(simulationTime * 1.1 + this.animationPhase) * 0.035;
+    this.damageSmoke.position.z =
+      -0.35 +
+      (apparent.z / Math.max(1, apparent.speed)) * smokeDrift +
+      Math.cos(simulationTime * 1.25 + this.animationPhase) * 0.025;
     this.damageSmoke.rotation.y += dt * 0.22;
+    this.damageSmoke.scale.setScalar(
+      0.65 + this.damageLevel * 0.9 + Math.sin(simulationTime * 3.4) * 0.05,
+    );
+    this.damageLight.position.y = this.damageSmoke.position.y - 0.42;
+    this.damageLight.intensity =
+      this.damageLevel > 0.45 ? damagePulse * 1.5 : 0;
+    this.damageLight.color.setHex(
+      this.damageLevel > 0.72 ? 0xff3520 : 0xff7a32,
+    );
+    const damageSmokeMaterial = this.damageSmoke.material as MeshBasicMaterial;
+    damageSmokeMaterial.opacity =
+      this.damageLevel > 0.18
+        ? (this.damageLevel - 0.18) *
+          0.58 *
+          (0.78 + Math.max(0, Math.sin(simulationTime * 2.2)) * 0.22)
+        : 0;
+    this.visualTiltRoot.rotation.x =
+      bob * 0.8 +
+      Math.sin(simulationTime * 4.6 + this.animationPhase) *
+        Math.min(0.08, this.damageLevel * 0.08);
+    const speed = Math.hypot(this.velocityX, this.velocityZ);
+    this.visualTiltRoot.rotation.y = this.alive
+      ? Math.sin(simulationTime * 1.8 + this.animationPhase) *
+        Math.min(0.032, speed * 0.003)
+      : 0;
+    this.visualTiltRoot.rotation.z = this.alive
+      ? Math.max(-0.12, Math.min(0.12, this.turnRate * 0.035)) +
+        Math.sin(simulationTime * 5.2 + this.animationPhase + 0.8) *
+          Math.min(0.09, this.damageLevel * 0.09)
+      : 0.7;
+    this.damageEmbers.forEach((ember, index) => {
+      const visible =
+        this.damageLevel > 0.46 && index < Math.ceil(this.damageLevel * 7);
+      ember.visible = visible;
+      if (!visible) return;
+      const phase = simulationTime * (3.2 + index * 0.27) + index * 1.9;
+      ember.position.set(
+        Math.sin(phase * 0.7) * (0.26 + index * 0.035),
+        this.damageSmoke.position.y +
+          Math.abs(Math.sin(phase)) * (0.35 + index * 0.04),
+        -0.35 + Math.cos(phase * 0.8) * 0.22,
+      );
+      ember.scale.setScalar(0.65 + Math.abs(Math.sin(phase)) * 0.7);
+      (ember.material as MeshBasicMaterial).opacity =
+        damagePulse * (0.45 + Math.abs(Math.sin(phase)) * 0.45);
+    });
     this.oars.forEach((oar, index) => {
       oar.rotation.x =
-        Math.sin(this.wind.simulationTime * 8 + index * Math.PI) * 0.18;
+        Math.sin(
+          simulationTime * (4 + Math.min(5, Math.abs(this.rowingForce))) +
+            index * Math.PI,
+        ) * Math.min(0.18, Math.abs(this.rowingForce) * 0.06);
     });
     this.flashAge += dt * 8;
     const material = this.muzzleFlash.material as MeshBasicMaterial;
     material.opacity = Math.max(0, 1 - this.flashAge);
     this.muzzleFlash.scale.setScalar(1.4 + this.flashAge * 2);
+    this.muzzleFlash.rotation.z += dt * 10;
     if (material.opacity <= 0) this.muzzleFlash.visible = false;
     const fireFade = Math.max(0, 1 - this.flashAge * 0.62);
     const smokeMaterial = this.muzzleSmoke.material as MeshBasicMaterial;
     smokeMaterial.opacity = fireFade * 0.58;
     this.muzzleSmoke.position.z += dt * 1.8;
     this.muzzleSmoke.scale.setScalar(0.7 + this.flashAge * 0.34);
+    this.muzzleSmoke.rotation.x += dt * 1.6;
     if (smokeMaterial.opacity <= 0) this.muzzleSmoke.visible = false;
     const shockwaveMaterial = this.muzzleShockwave
       .material as MeshBasicMaterial;
     shockwaveMaterial.opacity = Math.max(0, 0.9 - this.flashAge * 1.35);
     this.muzzleShockwave.scale.setScalar(0.6 + this.flashAge * 0.9);
+    this.muzzleShockwave.rotation.z += dt * 3.2;
     if (shockwaveMaterial.opacity <= 0) this.muzzleShockwave.visible = false;
     this.muzzleSparks.forEach((spark, index) => {
       const angle = (index / this.muzzleSparks.length) * Math.PI * 2;
@@ -979,7 +1281,11 @@ export class PlayerEntity {
     const light = this.muzzlePoint.children.find(
       (child) => child instanceof PointLight,
     ) as PointLight | undefined;
-    if (light) light.intensity = Math.max(0, light.intensity - dt * 18);
+    if (light) {
+      light.intensity = Math.max(0, light.intensity - dt * 18);
+      if (this.cannonCharge > 0)
+        light.intensity = Math.max(light.intensity, this.cannonCharge * 0.35);
+    }
     this.updateWake(dt);
     this.chargeIndicator?.step(this.wind.simulationTime);
   }

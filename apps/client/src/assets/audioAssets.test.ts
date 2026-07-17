@@ -22,4 +22,12 @@ describe("audio asset definitions", () => {
     expect(audioAssets["explosive-hit"]?.layers?.length).toBeGreaterThan(1);
     expect(audioAssets["cannon-support"]?.concurrency).toBeGreaterThan(0);
   });
+
+  it("covers the high-frequency gameplay feedback cues", () => {
+    expect(audioAssets["cannon-charge"]?.spatial).toBe(false);
+    expect(audioAssets["shot-rejected"]?.url).toContain("error");
+    expect(audioAssets["sail-deploy"]?.spatial).toBe(true);
+    expect(audioAssets["target-hit"]?.layers?.length).toBeGreaterThan(0);
+    expect(audioAssets["powerup-collect"]?.layers?.length).toBeGreaterThan(0);
+  });
 });

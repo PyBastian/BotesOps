@@ -5,6 +5,7 @@ import {
   SERVER_MESSAGE,
   validateBoatLandImpact,
   type LatencyReplyMessage,
+  type PowerupCollectedMessage,
   type ShotAcceptedMessage,
   type WorldState,
 } from "@game/protocol";
@@ -15,6 +16,16 @@ import type { ConnectionOverlay } from "../ui/ConnectionOverlay";
 import type { GameHud } from "../ui/GameHud";
 import type { WorldRenderer } from "../rendering/WorldRenderer";
 import type { WeaponTriggerController } from "../input/naval/WeaponTriggerController";
+import { t } from "../i18n";
+
+const POWERUP_COLORS = {
+  SPEED: 0x62e6ff,
+  FIRE_RATE: 0xffd166,
+  DAMAGE: 0xff5d73,
+  HEALTH: 0x74f39a,
+  MAX_AMMO: 0xc18cff,
+  INSTA_KILL: 0xff8b3d,
+} as const;
 
 export interface GameRoomBindingContext {
   room: Room<WorldState>;
@@ -32,6 +43,10 @@ export interface GameRoomBindingContext {
   recordWaterImpact: () => void;
   recordIslandImpact: () => void;
   recordTargetHit: () => void;
+  showPowerup: (
+    kind: PowerupCollectedMessage["powerupId"],
+    seconds: number,
+  ) => void;
 }
 
 export function bindGameRoom(context: GameRoomBindingContext) {
@@ -51,13 +66,14 @@ export function bindGameRoom(context: GameRoomBindingContext) {
     recordWaterImpact,
     recordIslandImpact,
     recordTargetHit,
+    showPowerup,
   } = context;
   const cb = Callbacks.get(room);
   const drop = () => {
       input.enabled = false;
       weapon.cancel();
       renderer.entities.setLocalCharge(0, "HIDDEN");
-      overlay.show("Connection interrupted — reconnecting…");
+      overlay.show(t("Connection interrupted — reconnecting…"));
     },
     reconnect = () => {
       input.enabled = true;
@@ -102,6 +118,17 @@ export function bindGameRoom(context: GameRoomBindingContext) {
       );
     }),
     cb.onRemove("targets", (_target, id) => renderer.entities.removeTarget(id)),
+    cb.onAdd("powerups", (powerup, id) => {
+      renderer.entities.addPowerup(id, powerup);
+      disposers.push(
+        cb.onChange(powerup, () =>
+          renderer.entities.updatePowerup(id, powerup),
+        ),
+      );
+    }),
+    cb.onRemove("powerups", (_powerup, id) =>
+      renderer.entities.removePowerup(id),
+    ),
     room.onMessage(
       NAVAL_SERVER_MESSAGE.SHOT_ACCEPTED,
       (event: ShotAcceptedMessage) => {
@@ -126,7 +153,10 @@ export function bindGameRoom(context: GameRoomBindingContext) {
         }
       },
     ),
-    room.onMessage(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, () => {}),
+    room.onMessage(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, () => {
+      const boat = room.state.players.get(room.sessionId);
+      if (boat) playSpatial("shot-rejected", boat.x, boat.z);
+    }),
     room.onMessage(
       NAVAL_SERVER_MESSAGE.WATER_IMPACT,
       (event: { x: number; y: number; z: number }) => {
@@ -159,6 +189,24 @@ export function bindGameRoom(context: GameRoomBindingContext) {
       (event: { x: number; y: number; z: number }) => {
         recordTargetHit();
         renderer.impact(event.x, event.y, event.z, 0xffc15a);
+        playSpatial("target-hit", event.x, event.z);
+      },
+    ),
+    room.onMessage(
+      NAVAL_SERVER_MESSAGE.POWERUP_COLLECTED,
+      (event: PowerupCollectedMessage) => {
+        const boat = room.state.players.get(event.playerId);
+        if (boat) {
+          playSpatial("powerup-collect", boat.x, boat.z);
+          renderer.impact(
+            boat.x,
+            boat.y + 0.8,
+            boat.z,
+            POWERUP_COLORS[event.powerupId],
+          );
+        }
+        if (event.playerId === room.sessionId)
+          showPowerup(event.powerupId, event.durationSeconds);
       },
     ),
     room.onMessage(
@@ -175,6 +223,7 @@ export function bindGameRoom(context: GameRoomBindingContext) {
         if (!boat) return;
         renderer.impact(boat.x, boat.y + 0.7, boat.z, 0xe0a06b);
         playSpatial("wood-impact", boat.x, boat.z);
+        if (event.boatId === room.sessionId) hud.flashDamage();
       },
     ),
     room.onMessage(

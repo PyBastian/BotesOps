@@ -39,7 +39,6 @@ export interface WindPresetDefinition {
 }
 
 export interface WindSimulationDefinition {
-  enabled: boolean;
   preset: WindPresetDefinition;
   seed: number;
   baseDirectionDeg: number;

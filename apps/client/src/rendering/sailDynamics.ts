@@ -38,9 +38,25 @@ export function sailResponse(
   maximumBillow = 0.42,
 ) {
   const amount = Math.max(0, Math.min(1, deployment));
+  const speedFactor = Math.max(0, Math.min(1, wind.speed / 12));
+  const headwind = Math.max(0, -Math.cos(wind.relativeAngle));
+  const lowWind = Math.max(0, Math.min(1, (2.2 - wind.speed) / 2.2));
+  const luffAmount = Math.max(
+    0,
+    Math.min(1, headwind * (0.72 + speedFactor * 0.28) + lowWind * 0.5),
+  );
   return {
-    boomAngle: Math.max(-boomLimit, Math.min(boomLimit, wind.relativeAngle)),
-    billow: Math.min(maximumBillow, wind.speed * billowStrength) * amount,
+    boomAngle: Math.max(
+      -boomLimit,
+      Math.min(boomLimit, Math.sin(wind.relativeAngle) * boomLimit),
+    ),
+    billow:
+      Math.min(maximumBillow, wind.speed * billowStrength) *
+      amount *
+      (1 - headwind * 0.82),
     luff: wind.speed < 2.2 || Math.abs(wind.relativeAngle) > 2.5,
+    pressure: speedFactor * (1 - headwind * 0.7),
+    luffAmount,
+    windSide: Math.sign(Math.sin(wind.relativeAngle)) || 1,
   };
 }

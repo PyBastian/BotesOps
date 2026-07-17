@@ -97,7 +97,6 @@ const FALLBACK_SAILING: SailingDefinition = {
 };
 
 const FALLBACK_WIND: WindSimulationDefinition = {
-  enabled: true,
   preset: {
     baseSpeed: 6,
     minimumSpeed: 3,
@@ -122,6 +121,7 @@ export interface PreviewConfiguration {
 
 export interface PreviewOptions {
   menu?: boolean;
+  mobile?: boolean;
 }
 
 export class CustomizationPreviewRenderer {
@@ -133,6 +133,7 @@ export class CustomizationPreviewRenderer {
   private readonly config;
   private readonly publicConfig?: PublicGameConfig;
   private readonly menuFraming: boolean;
+  private readonly mobile: boolean;
   private readonly playerState = new PlayerState();
   private readonly ocean!: OceanRenderer;
   private readonly player!: PlayerEntity;
@@ -183,6 +184,7 @@ export class CustomizationPreviewRenderer {
   ) {
     this.publicConfig = publicConfig;
     this.menuFraming = options.menu ?? false;
+    this.mobile = options.mobile ?? false;
     this.config = parseMenuPreviewConfig(publicConfig?.menuPreview);
     this.reducedMotion = forceReducedMotion;
     this.distance = Math.min(
@@ -236,7 +238,7 @@ export class CustomizationPreviewRenderer {
     try {
       this.renderer = new WebGLRenderer({
         canvas: this.element,
-        antialias: true,
+        antialias: !this.mobile,
         alpha: true,
         powerPreference: "high-performance",
       });
@@ -248,33 +250,51 @@ export class CustomizationPreviewRenderer {
     }
     this.failed = false;
     this.renderer.setPixelRatio(
-      Math.min(devicePixelRatio, this.config.maximumPixelRatio) *
-        this.config.renderScale,
+      Math.min(
+        devicePixelRatio,
+        this.mobile ? 1 : this.config.maximumPixelRatio,
+      ) *
+        this.config.renderScale *
+        (this.mobile ? 0.8 : 1),
     );
     this.renderer.outputColorSpace = "srgb";
-    this.renderer.setClearColor(0x0a1a27, 1);
+    const previewBackground = new Color(
+      publicConfig?.sky.horizonColor ?? 0x62b9c8,
+    ).lerp(new Color(publicConfig?.sky.zenithColor ?? 0x159ec9), 0.42);
+    this.renderer.setClearColor(previewBackground, 1);
     this.renderer.toneMapping = 4;
-    this.renderer.toneMappingExposure = 1.08;
-    this.scene.background = new Color(0x0a1a27);
-    this.scene.fog = new Fog(0x0a1a27, 14, 38);
-    this.scene.add(new HemisphereLight(0xd8f5ff, 0x182533, 1.7));
-    this.scene.add(new AmbientLight(0x7e9da5, 0.28));
-    const lanternLight = new DirectionalLight(0xffd39c, 2.1);
+    this.renderer.toneMappingExposure = 1.3;
+    this.scene.background = previewBackground;
+    this.scene.fog = new Fog(previewBackground, 14, 38);
+    this.scene.add(
+      new HemisphereLight(
+        publicConfig?.sky.zenithColor ?? 0xd8f5ff,
+        0x31525b,
+        1.9,
+      ),
+    );
+    this.scene.add(new AmbientLight(0xb4d5d6, 0.36));
+    const lanternLight = new DirectionalLight(
+      publicConfig?.sky.sunColor ?? 0xffd39c,
+      2.35,
+    );
     lanternLight.position.set(-8, 12, 6);
-    lanternLight.castShadow = true;
-    lanternLight.shadow.mapSize.set(512, 512);
+    lanternLight.castShadow = !this.mobile;
+    if (!this.mobile) lanternLight.shadow.mapSize.set(512, 512);
     this.scene.add(lanternLight);
     this.sun = lanternLight;
     const moon = new Mesh(
       new SphereGeometry(1.65, 20, 12),
-      new MeshBasicMaterial({ color: 0xd9dfd2 }),
+      new MeshBasicMaterial({ color: publicConfig?.sky.sunColor ?? 0xffe394 }),
     );
     moon.position.set(-8, 8, -24);
     this.scene.add(moon);
     this.ocean = new OceanRenderer(
       this.config.previewWorldSize,
       this.oceanConfig,
-      this.config.oceanResolution,
+      this.mobile
+        ? Math.max(32, Math.round(this.config.oceanResolution * 0.7))
+        : this.config.oceanResolution,
       publicConfig?.ocean.visual,
     );
     this.scene.add(this.ocean.mesh);
@@ -362,9 +382,9 @@ export class CustomizationPreviewRenderer {
     }
     if (configuration.lightingPreset) {
       const presets = {
-        DAY: { background: 0x315868, light: 0xffe4b8, intensity: 2.4 },
-        SUNSET: { background: 0x3d2630, light: 0xff9b63, intensity: 2.15 },
-        MOONLIGHT: { background: 0x0a1a27, light: 0xb8d4e7, intensity: 1.45 },
+        DAY: { background: 0x65b7c8, light: 0xffe9b8, intensity: 2.6 },
+        SUNSET: { background: 0x9b5268, light: 0xffad70, intensity: 2.35 },
+        MOONLIGHT: { background: 0x163d59, light: 0xc7e4f5, intensity: 1.7 },
       } as const;
       const preset = presets[configuration.lightingPreset];
       this.scene.background = new Color(preset.background);
@@ -449,7 +469,6 @@ export class CustomizationPreviewRenderer {
     const wind = this.publicConfig?.wind;
     const preset = wind?.presets[presetId] ?? wind?.presets[wind.preset];
     return {
-      enabled: wind?.enabled ?? FALLBACK_WIND.enabled,
       preset: preset ?? FALLBACK_WIND.preset,
       seed: wind?.seed ?? FALLBACK_WIND.seed,
       baseDirectionDeg:
@@ -609,7 +628,12 @@ export class CustomizationPreviewRenderer {
       dt,
     );
     const viewTarget = this.renderTarget;
-    viewTarget.set(target.x + (this.menuFraming ? 2.6 : 0), target.y, target.z);
+    const framing = this.menuFraming ? 1.5 : 0;
+    viewTarget.set(
+      target.x + Math.cos(this.angle) * framing,
+      target.y,
+      target.z - Math.sin(this.angle) * framing,
+    );
     this.camera.position.set(
       viewTarget.x + Math.sin(this.angle) * this.distance,
       viewTarget.y + Math.sin(this.elevation) * this.distance * 0.42,

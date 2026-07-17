@@ -22,6 +22,7 @@ import {
   type SailImageFit,
 } from "./SailImageUpload";
 import { MenuScene } from "./MenuScene";
+import { t } from "../i18n";
 
 type ColorKey =
   | "hullColor"
@@ -98,10 +99,11 @@ export class WorkshopPanel {
     heading.className = "menu-panel-heading";
     const eyebrow = document.createElement("span");
     eyebrow.className = "eyebrow";
-    eyebrow.textContent = "Captain’s Workshop";
+    eyebrow.textContent = t("Captain’s Workshop");
     const description = document.createElement("p");
-    description.textContent =
-      "Tune the working parts. Leave the trinkets ashore.";
+    description.textContent = t(
+      "Tune the working parts. Leave the trinkets ashore.",
+    );
     heading.append(eyebrow, description);
     this.element.append(heading);
 
@@ -109,7 +111,7 @@ export class WorkshopPanel {
     const tabs = document.createElement("div");
     tabs.className = "workshop-category-tabs";
     tabs.setAttribute("role", "tablist");
-    tabs.setAttribute("aria-label", "Workshop category");
+    tabs.setAttribute("aria-label", t("Workshop category"));
     const panelHost = document.createElement("div");
     panelHost.className = "workshop-category-panels";
     const tabButtons: HTMLButtonElement[] = [];
@@ -128,7 +130,7 @@ export class WorkshopPanel {
       tab.type = "button";
       tab.id = `workshop-${id}-tab`;
       tab.className = "workshop-category-tab";
-      tab.textContent = category;
+      tab.textContent = t(category);
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-controls", panel.id);
       tab.setAttribute("aria-selected", String(id === "hull"));
@@ -256,8 +258,9 @@ export class WorkshopPanel {
     } else {
       const unavailable = document.createElement("small");
       unavailable.className = "workshop-note";
-      unavailable.textContent =
-        "Custom sail uploads are disabled for this server.";
+      unavailable.textContent = t(
+        "Custom sail uploads are disabled for this server.",
+      );
       panel.append(unavailable);
     }
   }
@@ -433,13 +436,13 @@ export class WorkshopPanel {
     const wrapper = document.createElement("label");
     wrapper.className = "workshop-field";
     const caption = document.createElement("span");
-    caption.textContent = label;
+    caption.textContent = t(label);
     const select = document.createElement("select");
-    select.setAttribute("aria-label", label);
+    select.setAttribute("aria-label", t(label));
     for (const option of options) {
       const item = document.createElement("option");
       item.value = option.id;
-      item.textContent = option.displayName;
+      item.textContent = t(option.displayName);
       select.append(item);
     }
     select.value = this.valueFor(key);
@@ -541,13 +544,13 @@ export class WorkshopPanel {
     this.scene.updateLoadout(this.selection);
     this.profileChanged?.();
     this.updateStats();
-    this.saveStatus.textContent = "Preview updated";
+    this.saveStatus.textContent = t("Preview updated");
   }
 
   private save() {
     this.profile.loadout = structuredClone(this.selection);
     this.profileChanged?.();
-    this.saveStatus.textContent = "Saved";
+    this.saveStatus.textContent = t("Saved");
     this.playUi("room-success");
   }
 
@@ -566,7 +569,7 @@ export class WorkshopPanel {
     this.scene.updateLoadout(this.selection);
     this.profileChanged?.();
     this.updateStats();
-    this.saveStatus.textContent = "Defaults restored";
+    this.saveStatus.textContent = t("Defaults restored");
   }
 
   private randomize() {
@@ -587,7 +590,7 @@ export class WorkshopPanel {
       picker.setValue(this.customColor(key)),
     );
     this.commit();
-    this.saveStatus.textContent = "Randomized";
+    this.saveStatus.textContent = t("Randomized");
   }
 
   private updateStats() {
@@ -602,7 +605,7 @@ export class WorkshopPanel {
       const row = document.createElement("div");
       row.className = "stat-row";
       const name = document.createElement("span");
-      name.textContent = label;
+      name.textContent = t(label);
       const progress = document.createElement("progress");
       progress.max = 1;
       progress.value = Math.min(1, value);
@@ -615,7 +618,7 @@ export class WorkshopPanel {
       ] ?? PROJECTILES.STANDARD;
     const note = document.createElement("small");
     note.className = "workshop-note";
-    note.textContent = `${weapon.displayName} · ${Math.round(weapon.maximumMuzzleSpeed)} m/s · ${projectile.displayName}`;
+    note.textContent = `${t(weapon.displayName)} · ${Math.round(weapon.maximumMuzzleSpeed)} m/s · ${t(projectile.displayName)}`;
     this.stats.append(note);
   }
 
@@ -638,9 +641,9 @@ function sectionIntro(title: string, text: string) {
   const element = document.createElement("header");
   element.className = "workshop-category-heading";
   const heading = document.createElement("strong");
-  heading.textContent = title;
+  heading.textContent = t(title);
   const copy = document.createElement("small");
-  copy.textContent = text;
+  copy.textContent = t(text);
   element.append(heading, copy);
   return element;
 }
@@ -648,14 +651,14 @@ function sectionIntro(title: string, text: string) {
 function sectionLabel(text: string) {
   const element = document.createElement("span");
   element.className = "workshop-section-label";
-  element.textContent = text;
+  element.textContent = t(text);
   return element;
 }
 
 function button(label: string, action: () => void) {
   const element = document.createElement("button");
   element.type = "button";
-  element.textContent = label;
+  element.textContent = t(label);
   element.onclick = action;
   return element;
 }
@@ -668,16 +671,18 @@ function selectControl(
   const wrapper = document.createElement("label");
   wrapper.className = "workshop-field";
   const caption = document.createElement("span");
-  caption.textContent = label;
+  caption.textContent = t(label);
   const select = document.createElement("select");
-  select.setAttribute("aria-label", label);
+  select.setAttribute("aria-label", t(label));
   for (const value of values) {
     const option = document.createElement("option");
     option.value = value;
-    option.textContent = value
-      .toLowerCase()
-      .replaceAll("_", " ")
-      .replace(/^./, (letter) => letter.toUpperCase());
+    option.textContent = t(
+      value
+        .toLowerCase()
+        .replaceAll("_", " ")
+        .replace(/^./, (letter) => letter.toUpperCase()),
+    );
     select.append(option);
   }
   select.onchange = () => onChange(select.value);

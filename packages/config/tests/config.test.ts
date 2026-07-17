@@ -72,12 +72,10 @@ describe("central configuration", () => {
       rootDirectory,
       environmentVariables: {
         PORT: "3000",
-        METRICS_ENABLED: "true",
         LOG_LEVEL: "warn",
       },
     });
     expect(config.server.port).toBe(3000);
-    expect(config.server.metrics_enabled).toBe(true);
     expect(config.logging.level).toBe("warn");
     expect(() =>
       loadGameConfig({
@@ -86,14 +84,6 @@ describe("central configuration", () => {
         environmentVariables: { PORT: "nope" },
       }),
     ).toThrow("PORT");
-    expect(
-      () =>
-        loadGameConfig({
-          environment: "development",
-          rootDirectory,
-          environmentVariables: { METRICS_ENABLED: "false" },
-        }).server.metrics_enabled,
-    ).not.toBe(true);
   });
 
   it("resolves authorized room snapshots and rejects private paths", () => {
@@ -137,13 +127,13 @@ describe("central configuration", () => {
     expect(JSON.stringify(one.config)).not.toContain("security");
     expect(JSON.stringify(one.config)).not.toContain("testing");
     expect(one.config.boats.definitions.BALANCED_SKIF).toBeDefined();
-    expect(one.config.menuPreview.oceanResolution).toBe(72);
+    expect(one.config.menuPreview.oceanResolution).toBe(160);
     expect(one.config.environment.boundaryCoastlineWidth).toBe(38);
     expect(one.config.ocean.visual).toMatchObject({
-      absorption: 0.55,
+      absorption: 0.46,
       seabedDepth: 12,
     });
-    expect(one.config.sky.cloudCoverage).toBe(0.38);
+    expect(one.config.sky.cloudCoverage).toBe(0.3);
     expect(one.config.boatVisual.clothSubdivisions).toBe(18);
     expect(one.config.workshop.allowedFileFormats).toEqual([
       "image/png",

@@ -1,4 +1,4 @@
-export type MatchState = "WAITING" | "PLAYING" | "ENDING";
+export type MatchState = "WAITING" | "COUNTDOWN" | "PLAYING" | "ENDING";
 
 export interface RoomPublicSummary {
   roomCode: string;

@@ -1,4 +1,5 @@
 import { ArraySchema, Schema, type } from "@colyseus/schema";
+import type { PowerupKind } from "../naval/powerups.js";
 export class WindStateSchema extends Schema {
   @type("number") directionX = 1;
   @type("number") directionZ = 0;
@@ -40,4 +41,11 @@ export class TargetState extends Schema {
   @type("number") z = 0;
   @type("number") health = 1;
   @type("number") respawnAt = 0;
+}
+export class PowerupState extends Schema {
+  @type("string") id = "";
+  @type("string") kind: PowerupKind = "SPEED";
+  @type("number") x = 0;
+  @type("number") y = 0;
+  @type("number") z = 0;
 }

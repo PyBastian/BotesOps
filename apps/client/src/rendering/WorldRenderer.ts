@@ -3,7 +3,6 @@ import {
   ACESFilmicToneMapping,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   Color,
   DodecahedronGeometry,
   DoubleSide,
@@ -19,8 +18,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PlaneGeometry,
+  PointLight,
   RingGeometry,
   Scene,
   SphereGeometry,
@@ -89,17 +89,17 @@ interface CloudInstance {
 const DEFAULT_SKY = {
   zenithColor: "#24759a",
   horizonColor: "#9bc5c4",
-  sunColor: "#ffd6a1",
-  sunElevation: 38,
-  sunDiskDegrees: 1.4,
-  sunHaloDegrees: 8,
-  sunDiskStrength: 1.8,
-  sunHaloStrength: 0.34,
-  cloudCoverage: 0.38,
+  sunColor: "#ffd08a",
+  sunElevation: 4,
+  sunDiskDegrees: 2.2,
+  sunHaloDegrees: 16,
+  sunDiskStrength: 2.4,
+  sunHaloStrength: 0.58,
+  cloudCoverage: 0.46,
   cloudSpeed: 0.8,
-  cloudScale: 1,
-  cloudShadowStrength: 0.24,
-  stormMultiplier: 1.75,
+  cloudScale: 1.15,
+  cloudShadowStrength: 0.22,
+  stormMultiplier: 1.9,
 };
 
 function appendGeometry(target: GeometryData, source: GeometryData) {
@@ -152,17 +152,17 @@ export class WorldRenderer {
   private readonly sunColor = new Color();
   private readonly cloudInstances: CloudInstance[] = [];
   private readonly cloudMatrix = new Matrix4();
-  private readonly cloudTilt = new Matrix4().makeRotationX(-Math.PI / 2);
   private readonly cloudScale = new Vector3();
   private readonly cloudPosition = new Vector3();
   private shorelineFoam!: Mesh;
   private skyDome!: Mesh;
   private cloudTop!: InstancedMesh;
   private cloudBottom!: InstancedMesh;
-  private cloudTexture!: CanvasTexture;
   private maximumCloudCount = 0;
   private readonly effects: ActiveEffect[] = [];
   private readonly effectPool: Mesh[] = [];
+  private readonly impactLight: PointLight;
+  private impactLightPower = 0;
   private readonly aimCursor: Mesh;
   private readonly trajectory: Line;
   private readonly trajectoryPositions: Float32Array;
@@ -178,9 +178,11 @@ export class WorldRenderer {
   private readonly state: WorldState;
   private readonly qualityIds: string[];
   private qualityIndex = 0;
+  private maximumQualityIndex = 0;
   private qualityLowSeconds = 0;
   private qualityHighSeconds = 0;
   private qualityCooldownSeconds = 0;
+  private shadowRefreshSeconds = 0;
   private effectsEnabled = true;
   private crestFoamEnabled = true;
   private readonly crestFoamAllowed: boolean;
@@ -233,7 +235,7 @@ export class WorldRenderer {
       seaState?.amplitudeMultiplier ?? 1,
       seaState?.speedMultiplier ?? 1,
     );
-    const quality =
+    let quality =
       publicConfig?.rendering.qualityPresets[
         publicConfig.rendering.defaultQuality
       ];
@@ -244,15 +246,32 @@ export class WorldRenderer {
       0,
       this.qualityIds.indexOf(publicConfig?.rendering.defaultQuality ?? ""),
     );
+    this.maximumQualityIndex = Math.max(0, this.qualityIds.length - 1);
     this.maximumPixelRatio = graphicsSettings?.maxPixelRatio ?? 2;
     this.shadowsAllowed = graphicsSettings?.shadowsEnabled ?? true;
     this.crestFoamAllowed = graphicsSettings?.crestFoamEnabled ?? true;
     this.shorelineFoamAllowed = graphicsSettings?.shorelineFoamEnabled ?? true;
     this.causticsAllowed = graphicsSettings?.causticsEnabled ?? true;
     this.renderer = new WebGLRenderer({
-      antialias: true,
+      antialias: false,
       powerPreference: "high-performance",
     });
+    const context = this.renderer.getContext();
+    const debugInfo = context.getExtension("WEBGL_debug_renderer_info");
+    const rendererName = debugInfo
+      ? String(context.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
+      : "";
+    if (
+      this.qualityIndex > 0 &&
+      /swiftshader|llvmpipe|software renderer/i.test(rendererName)
+    ) {
+      this.qualityIndex = 0;
+      this.maximumQualityIndex = 0;
+      const softwareQualityId = this.qualityIds[0];
+      quality = softwareQualityId
+        ? publicConfig?.rendering.qualityPresets[softwareQualityId]
+        : quality;
+    }
     this.renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
@@ -262,18 +281,20 @@ export class WorldRenderer {
     );
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.3;
     this.renderer.shadowMap.enabled =
       (quality?.shadows ?? true) && this.shadowsAllowed;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.effectsEnabled = quality?.effects ?? true;
     this.crestFoamEnabled =
       (quality?.crestFoam ?? true) && this.crestFoamAllowed;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.domElement.className = "game-canvas";
     container.prepend(this.renderer.domElement);
 
     const horizon = new Color(this.skySettings.horizonColor).multiplyScalar(
-      1 - state.turbulence * 0.34,
+      1 - state.turbulence * 0.18,
     );
     const fogFar = Math.max(
       state.mapSize * 0.55,
@@ -306,15 +327,21 @@ export class WorldRenderer {
         caustics: (quality?.caustics ?? false) && this.causticsAllowed,
         crestFoam: this.crestFoamEnabled,
         shorelineFoam: this.shorelineFoamAllowed,
+        qualityTier: this.qualityIndex,
       },
     );
     this.scene.add(this.ocean.mesh, this.decorations);
     this.buildTerrain();
     this.buildAtmosphere(
       graphicsSettings?.environmentQuality ?? "HIGH",
-      publicConfig?.rendering.defaultQuality ?? "medium",
+      this.qualityIds[this.qualityIndex] ??
+        publicConfig?.rendering.defaultQuality ??
+        "medium",
     );
     this.buildLighting();
+    this.impactLight = new PointLight(0xffb45c, 0, 12, 2);
+    this.impactLight.name = "ImpactFlashLight";
+    this.scene.add(this.impactLight);
 
     this.aimCursor = new Mesh(
       new RingGeometry(0.55, 0.75, 24),
@@ -497,7 +524,7 @@ export class WorldRenderer {
       new MeshBasicMaterial({
         vertexColors: true,
         transparent: true,
-        opacity: 0.2,
+        opacity: 0.34,
         depthWrite: false,
         side: DoubleSide,
       }),
@@ -561,7 +588,7 @@ export class WorldRenderer {
     if (rockMatrices.length) {
       const rocks = new InstancedMesh(
         new DodecahedronGeometry(1, 0),
-        new MeshStandardMaterial({ color: 0x515b58, roughness: 0.97 }),
+        new MeshStandardMaterial({ color: 0x66786f, roughness: 0.97 }),
         rockMatrices.length,
       );
       rocks.name = "TerrainRocks";
@@ -584,26 +611,6 @@ export class WorldRenderer {
     );
     this.scene.add(this.skyDome);
 
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 128;
-    const context = canvas.getContext("2d")!;
-    const blobs = [
-      [42, 66, 36],
-      [70, 50, 42],
-      [91, 68, 31],
-      [62, 82, 38],
-    ] as const;
-    for (const [x, y, radius] of blobs) {
-      const gradient = context.createRadialGradient(x, y, 2, x, y, radius);
-      gradient.addColorStop(0, "rgba(255,255,255,.92)");
-      gradient.addColorStop(0.62, "rgba(255,255,255,.68)");
-      gradient.addColorStop(1, "rgba(255,255,255,0)");
-      context.fillStyle = gradient;
-      context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-    }
-    this.cloudTexture = new CanvasTexture(canvas);
-    this.cloudTexture.colorSpace = SRGBColorSpace;
-
     const cap =
       environmentQuality === "LOW"
         ? 16
@@ -611,42 +618,46 @@ export class WorldRenderer {
           ? 30
           : 46;
     this.maximumCloudCount = cap;
-    const geometry = new PlaneGeometry(1, 1);
-    const coverage = this.effectiveCloudCoverage();
+    const geometry = new SphereGeometry(1, 12, 8);
     const upper = new MeshBasicMaterial({
       color: new Color(this.skySettings.sunColor).lerp(
         new Color(0xffffff),
-        0.55,
+        0.68,
       ),
-      map: this.cloudTexture,
       transparent: true,
-      opacity: 0.2 + coverage * 0.26,
+      opacity: 0.9,
       depthWrite: false,
-      side: DoubleSide,
+      fog: false,
     });
     const lower = new MeshBasicMaterial({
-      color: new Color(this.skySettings.horizonColor).multiplyScalar(0.48),
-      map: this.cloudTexture,
+      color: new Color(this.skySettings.horizonColor).lerp(
+        new Color(0x71858a),
+        0.36,
+      ),
       transparent: true,
-      opacity: 0.18 + coverage * 0.3,
+      opacity: 0.72,
       depthWrite: false,
-      side: DoubleSide,
+      fog: false,
     });
     this.cloudBottom = new InstancedMesh(geometry, lower, cap);
     this.cloudTop = new InstancedMesh(geometry, upper, cap);
     this.cloudBottom.name = "CloudUndersides";
     this.cloudTop.name = "SunlitCloudTops";
+    this.cloudBottom.frustumCulled = false;
+    this.cloudTop.frustumCulled = false;
     this.cloudBottom.instanceMatrix.setUsage(DynamicDrawUsage);
     this.cloudTop.instanceMatrix.setUsage(DynamicDrawUsage);
     const random = terrainRandom(this.state.mapSeed ^ 0x71c10d);
     const range = this.renderExtent * 0.58;
     for (let index = 0; index < cap; index++) {
+      const angle = random() * Math.PI * 2;
+      const distance = range * (0.28 + random() * 0.72);
       this.cloudInstances.push({
-        x: (random() * 2 - 1) * range,
-        y: 27 + random() * 21,
-        z: (random() * 2 - 1) * range,
-        width: (15 + random() * 24) * this.skySettings.cloudScale,
-        depth: (8 + random() * 17) * this.skySettings.cloudScale,
+        x: Math.cos(angle) * distance,
+        y: 11 + random() * 7,
+        z: Math.sin(angle) * distance,
+        width: (16 + random() * 22) * this.skySettings.cloudScale,
+        depth: (9 + random() * 14) * this.skySettings.cloudScale,
         rotation: random() * Math.PI,
         drift: 0.72 + random() * 0.62,
       });
@@ -665,10 +676,10 @@ export class WorldRenderer {
     this.scene.add(
       new HemisphereLight(
         new Color(this.skySettings.zenithColor),
-        new Color(0x172329),
-        1.18,
+        new Color(0x31525b),
+        1.38,
       ),
-      new AmbientLight(0x7799a2, 0.28),
+      new AmbientLight(0xa7cbd2, 0.38),
     );
     this.scene.add(
       createSunLight(
@@ -712,22 +723,39 @@ export class WorldRenderer {
     const wind = this.state.wind;
     const movement =
       time * this.skySettings.cloudSpeed * Math.max(0.35, wind.gustMultiplier);
-    for (let index = 0; index < this.cloudInstances.length; index++) {
+    const cameraX = this.camera.camera.position.x;
+    const cameraZ = this.camera.camera.position.z;
+    for (let index = 0; index < this.cloudBottom.count; index++) {
       const cloud = this.cloudInstances[index]!;
-      const x = wrap(cloud.x + wind.directionX * movement * cloud.drift, range);
-      const z = wrap(cloud.z + wind.directionZ * movement * cloud.drift, range);
+      const x =
+        cameraX +
+        wrap(cloud.x + wind.directionX * movement * cloud.drift, range);
+      const z =
+        cameraZ +
+        wrap(cloud.z + wind.directionZ * movement * cloud.drift, range);
+      const bob = Math.sin(time * 0.22 + cloud.rotation * 2.7) * 0.42;
       this.cloudMatrix
         .makeRotationY(cloud.rotation)
-        .multiply(this.cloudTilt)
-        .scale(this.cloudScale.set(cloud.width, cloud.depth, 1));
-      this.cloudMatrix.setPosition(this.cloudPosition.set(x, cloud.y, z));
+        .scale(
+          this.cloudScale.set(
+            cloud.width * 0.5,
+            1.25 + cloud.depth * 0.035,
+            cloud.depth * 0.5,
+          ),
+        );
+      this.cloudMatrix.setPosition(this.cloudPosition.set(x, cloud.y + bob, z));
       this.cloudBottom.setMatrixAt(index, this.cloudMatrix);
       this.cloudMatrix
         .makeRotationY(cloud.rotation + 0.04)
-        .multiply(this.cloudTilt)
-        .scale(this.cloudScale.set(cloud.width * 0.92, cloud.depth * 0.9, 1));
+        .scale(
+          this.cloudScale.set(
+            cloud.width * 0.56,
+            1.55 + cloud.depth * 0.04,
+            cloud.depth * 0.54,
+          ),
+        );
       this.cloudMatrix.setPosition(
-        this.cloudPosition.set(x, cloud.y + 0.42, z),
+        this.cloudPosition.set(x, cloud.y + 0.85 + bob, z),
       );
       this.cloudTop.setMatrixAt(index, this.cloudMatrix);
     }
@@ -777,13 +805,14 @@ export class WorldRenderer {
     if (this.disposed) return;
     for (const island of this.terrainIslands) {
       const random = terrainRandom(island.vegetationSeed ^ 0x18aef);
-      if (
-        palm.status === "fulfilled" &&
-        random() < Math.min(1, this.terrainSettings.vegetationDensity * 2.4)
-      ) {
-        const tree = palm.value.clone(true);
+      const palmModel = palm.status === "fulfilled" ? palm.value : undefined;
+      const treeCount = palmModel
+        ? 1 + (random() < this.terrainSettings.vegetationDensity ? 1 : 0)
+        : 0;
+      for (let index = 0; index < treeCount; index++) {
+        const tree = palmModel!.clone(true);
         const angle = random() * Math.PI * 2;
-        const distance = island.radius * (0.16 + random() * 0.28);
+        const distance = island.radius * (0.14 + random() * 0.34);
         const x = island.centerX + Math.cos(angle) * distance;
         const z = island.centerZ + Math.sin(angle) * distance;
         tree.position.set(
@@ -792,7 +821,7 @@ export class WorldRenderer {
           z,
         );
         tree.rotation.y = random() * Math.PI * 2;
-        tree.scale.multiplyScalar(0.62 + random() * 0.26);
+        tree.scale.multiplyScalar(0.78 + random() * 0.34);
         this.decorations.add(tree);
       }
       if (
@@ -836,6 +865,21 @@ export class WorldRenderer {
           : color === 0xff6b22
             ? "explosion"
             : "hit";
+    this.impactLight.position.set(x, y + 0.65, z);
+    this.impactLight.color.setHex(
+      kind === "water"
+        ? 0x9feeff
+        : kind === "land"
+          ? 0xffb16b
+          : kind === "explosion"
+            ? 0xff7138
+            : 0xffd38a,
+    );
+    this.impactLightPower = Math.max(
+      this.impactLightPower,
+      kind === "explosion" ? 5.5 : kind === "land" ? 2.8 : 2.2,
+    );
+    this.impactLight.intensity = this.impactLightPower;
     const shapes: ActiveEffect["shape"][] =
       kind === "water"
         ? ["ring", "burst", "burst"]
@@ -1034,7 +1078,7 @@ export class WorldRenderer {
     this.updateQuality(dt);
     this.entities.setWind(this.state.wind);
     this.entities.step(dt);
-    this.ocean.update(time);
+    this.ocean.update(time, this.state.wind.gustMultiplier);
     const local = this.state.players.get(this.localId);
     if (local?.alive) {
       this.ocean.setWake(
@@ -1088,6 +1132,15 @@ export class WorldRenderer {
         this.effects.splice(i, 1);
       }
     }
+    this.impactLightPower *= Math.exp(-12 * dt);
+    this.impactLight.intensity = this.impactLightPower;
+    if (this.renderer.shadowMap.enabled) {
+      this.shadowRefreshSeconds += dt;
+      if (this.shadowRefreshSeconds >= 1 / 30) {
+        this.shadowRefreshSeconds %= 1 / 30;
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
     this.renderer.render(this.scene, this.camera.camera);
     this.lastRenderTimeMs = performance.now() - startedAt;
     if (!this.firstFrameSettled) {
@@ -1119,7 +1172,7 @@ export class WorldRenderer {
       this.qualityLowSeconds = 0;
     } else if (
       this.qualityHighSeconds >= window &&
-      this.qualityIndex < this.qualityIds.length - 1
+      this.qualityIndex < this.maximumQualityIndex
     ) {
       this.setQuality(this.qualityIndex + 1);
       this.qualityHighSeconds = 0;
@@ -1139,10 +1192,13 @@ export class WorldRenderer {
       Math.min(devicePixelRatio, preset.pixelRatio, this.maximumPixelRatio),
     );
     this.renderer.shadowMap.enabled = preset.shadows && this.shadowsAllowed;
+    this.renderer.shadowMap.needsUpdate = this.renderer.shadowMap.enabled;
     this.ocean.setQuality(
       preset.caustics && this.causticsAllowed,
       this.crestFoamEnabled,
       this.shorelineFoamAllowed,
+      this.qualityIndex,
+      preset.waterSegments,
     );
     this.setCloudCount(id ?? "medium");
     this.qualityCooldownSeconds =
@@ -1183,7 +1239,6 @@ export class WorldRenderer {
     this.trajectoryEndpoint.geometry.dispose();
     (this.trajectoryEndpoint.material as MeshBasicMaterial).dispose();
     this.ocean.dispose();
-    this.cloudTexture.dispose();
     disposeObject(this.scene);
     this.assets.dispose();
     this.renderer.dispose();

@@ -230,13 +230,15 @@ export function buildIslandTerrainData(
   settings: EnvironmentTerrainSettings,
 ): GeometryData {
   const data: GeometryData = { positions: [], colors: [], indices: [] };
-  const scales = [1.08, 1, 0.84, 0.62, 0.36] as const;
+  const scales = [1.1, 1.03, 0.94, 0.8, 0.62, 0.42, 0.2] as const;
   const regionColors = [
-    0xa99a79, // submerged pale sand
-    0x625a4a, // wet sand
-    0xa88f67, // dry sand
-    0x66563f, // soil
-    0x40533e, // grass
+    0xd8d995, // submerged sand
+    0xb89c65, // wet sand
+    0xe4c77f, // dry sand
+    0xc79a5d, // upper beach
+    0x8f754b, // soil
+    0x5f9255, // coastal grass
+    0x3f7c4c, // inland grass
   ] as const;
   for (const island of islands) {
     if (island.vertices.length < 3) continue;
@@ -253,7 +255,7 @@ export function buildIslandTerrainData(
         const exposedRock =
           ring >= 3 &&
           hashNoise(island.shapeSeed ^ 0x6ac1e, vertexIndex, ring) > 0.82;
-        pushColor(data.colors, exposedRock ? 0x59605b : regionColors[ring]!);
+        pushColor(data.colors, exposedRock ? 0x70847a : regionColors[ring]!);
       }
     }
     const count = island.vertices.length;
@@ -285,7 +287,7 @@ export function buildIslandTerrainData(
     );
     pushColor(
       data.colors,
-      hashNoise(island.shapeSeed, 0, 0) > 0.72 ? 0x59605b : 0x3a523d,
+      hashNoise(island.shapeSeed, 0, 0) > 0.72 ? 0x70847a : 0x397547,
     );
     const lastRing = base + (scales.length - 1) * count;
     for (let index = 0; index < count; index++)
@@ -315,7 +317,7 @@ export function buildOuterTerrainData(
     width,
     width * 2,
   ];
-  const colors = [0xa99a79, 0x625a4a, 0xa88f67, 0x66563f, 0x40503c, 0x35483a];
+  const colors = [0xd8d995, 0xb89c65, 0xe4c77f, 0xc79a5d, 0x56804e, 0x3f7047];
   for (const [ring, offset] of offsets.entries()) {
     for (const point of coastline) {
       const radius = Math.hypot(point.x, point.z) || 1;
@@ -354,7 +356,7 @@ export function buildOuterTerrainData(
 
 export function buildShorelineRibbonData(
   contours: readonly (readonly TerrainPoint[])[],
-  width = 1.1,
+  width = 1.4,
 ): GeometryData {
   const data: GeometryData = { positions: [], colors: [], indices: [] };
   for (const contour of contours) {

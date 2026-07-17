@@ -1,40 +1,46 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function measureFrames(page: Page) {
+async function measureFrames(page: Page, durationMs: number, warmupMs = 0) {
   return page.evaluate(
-    () =>
+    ({ durationMs, warmupMs }) =>
       new Promise<{
         fps: number;
         averageFrameTimeMs: number;
         p95FrameTimeMs: number;
         frameCount: number;
       }>((resolve) => {
-        const samples: number[] = [];
-        const startedAt = performance.now();
-        let previous = startedAt;
+        window.setTimeout(() => {
+          const samples: number[] = [];
+          const startedAt = performance.now();
+          let previous = startedAt;
 
-        const sample = (now: number) => {
-          samples.push(now - previous);
-          previous = now;
-          if (now - startedAt >= 2000) {
-            const sorted = [...samples].sort((a, b) => a - b);
-            const total = samples.reduce((sum, value) => sum + value, 0);
-            resolve({
-              fps: (samples.length * 1000) / total,
-              averageFrameTimeMs: total / samples.length,
-              p95FrameTimeMs:
-                sorted[
-                  Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))
-                ] ?? 0,
-              frameCount: samples.length,
-            });
-            return;
-          }
+          const sample = (now: number) => {
+            samples.push(now - previous);
+            previous = now;
+            if (now - startedAt >= durationMs) {
+              const sorted = [...samples].sort((a, b) => a - b);
+              const total = samples.reduce((sum, value) => sum + value, 0);
+              resolve({
+                fps: (samples.length * 1000) / total,
+                averageFrameTimeMs: total / samples.length,
+                p95FrameTimeMs:
+                  sorted[
+                    Math.min(
+                      sorted.length - 1,
+                      Math.floor(sorted.length * 0.95),
+                    )
+                  ] ?? 0,
+                frameCount: samples.length,
+              });
+              return;
+            }
+            requestAnimationFrame(sample);
+          };
+
           requestAnimationFrame(sample);
-        };
-
-        requestAnimationFrame(sample);
+        }, warmupMs);
       }),
+    { durationMs, warmupMs },
   );
 }
 
@@ -71,7 +77,15 @@ test("enters, renders, resizes, leaves, and re-enters gameplay", async ({
   };
 
   const canvas = await enterArena("BrowserSmoke");
-  const frameMetrics = await measureFrames(page);
+  console.info("Gameplay load", {
+    firstFrameMs: await canvas.getAttribute("data-first-frame-ms"),
+    loadTimeMs: await canvas.getAttribute("data-load-time-ms"),
+  });
+  const frameMetrics = await measureFrames(
+    page,
+    Number(process.env.PERFORMANCE_SAMPLE_MS ?? 2000),
+    Number(process.env.PERFORMANCE_WARMUP_MS ?? 0),
+  );
   const minimumFps = Number(process.env.PERFORMANCE_MIN_FPS ?? 5);
   const maximumP95FrameTimeMs = Number(
     process.env.PERFORMANCE_MAX_P95_FRAME_MS ?? 300,
@@ -81,6 +95,11 @@ test("enters, renders, resizes, leaves, and re-enters gameplay", async ({
     minimumFps,
     maximumP95FrameTimeMs,
   });
+  await page.keyboard.press("F3");
+  console.info(
+    "Gameplay renderer",
+    (await page.locator(".debug").textContent()) ?? "",
+  );
   // Headless CI may use software WebGL; set PERFORMANCE_MIN_FPS=30 on a GPU runner.
   expect(frameMetrics.frameCount).toBeGreaterThan(10);
   expect(frameMetrics.fps).toBeGreaterThanOrEqual(minimumFps);

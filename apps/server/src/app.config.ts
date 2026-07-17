@@ -35,6 +35,7 @@ export default defineServer({
       if (
         origin &&
         !sameOrigin &&
+        !serverConfig.allowedOrigins.includes("*") &&
         !serverConfig.allowedOrigins.includes(origin)
       ) {
         response.removeHeader("Access-Control-Allow-Origin");

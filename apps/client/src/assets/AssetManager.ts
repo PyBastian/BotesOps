@@ -1,21 +1,11 @@
-import { AudioLoader, Group, LoadingManager } from "three";
+import { Group, LoadingManager } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { audioAssets } from "./audioAssets";
 import {
-  assetBundles,
   assetCatalog,
-  type AssetBundle,
   type AssetId,
   type ModelAssetDefinition,
 } from "./AssetCatalog";
-
-export interface AssetLoadResult {
-  id: AssetId;
-  ok: boolean;
-  required: boolean;
-  error?: Error;
-}
 
 export interface AssetProgress {
   loaded: number;
@@ -27,9 +17,7 @@ export interface AssetProgress {
 export class AssetManager {
   readonly loadingManager = new LoadingManager();
   private readonly gltf = new GLTFLoader(this.loadingManager);
-  private readonly audio = new AudioLoader(this.loadingManager);
   private readonly models = new Map<string, Promise<Group>>();
-  private readonly audioBuffers = new Map<string, Promise<AudioBuffer>>();
   private failed = 0;
   private loaded = 0;
   private total = 0;
@@ -70,44 +58,6 @@ export class AssetManager {
     return promise;
   }
 
-  loadAudio(id: string): Promise<AudioBuffer> {
-    const cached = this.audioBuffers.get(id);
-    if (cached) return cached;
-    const definition = audioAssets[id];
-    if (!definition)
-      return Promise.reject(new Error(`Unknown audio asset: ${id}`));
-    const url = definition.url;
-    const promise = new Promise<AudioBuffer>((resolve, reject) =>
-      this.audio.load(url, resolve, undefined, (error) =>
-        reject(this.assetError(id, error)),
-      ),
-    );
-    this.audioBuffers.set(id, promise);
-    return promise;
-  }
-
-  preload(modelIds: string[]): Promise<PromiseSettledResult<Group>[]> {
-    return Promise.allSettled(modelIds.map((id) => this.loadModel(id)));
-  }
-
-  async loadBundle(bundle: AssetBundle): Promise<AssetLoadResult[]> {
-    return Promise.all(
-      assetBundles[bundle].map(async (id) => {
-        try {
-          await this.loadModel(id);
-          return { id, ok: true, required: assetCatalog[id].required };
-        } catch (error) {
-          return {
-            id,
-            ok: false,
-            required: assetCatalog[id].required,
-            error: error instanceof Error ? error : new Error(String(error)),
-          };
-        }
-      }),
-    );
-  }
-
   progress(): AssetProgress {
     const total = this.total;
     const loaded = this.loaded;
@@ -119,13 +69,8 @@ export class AssetManager {
     };
   }
 
-  cloneModel(id: string): Promise<Group> {
-    return this.loadModel(id).then((model) => model.clone(true));
-  }
-
   dispose() {
     this.models.clear();
-    this.audioBuffers.clear();
   }
 
   private prepareModel(source: Group, definition: ModelAssetDefinition) {

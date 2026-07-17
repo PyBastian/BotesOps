@@ -17,7 +17,7 @@ export interface PlaygroundRules {
   automaticRespawnEnabled: boolean;
 }
 export const DEFAULT_PLAYGROUND_RULES: PlaygroundRules = {
-  playerDamageEnabled: false,
+  playerDamageEnabled: true,
   boatCollisionEnabled: true,
   environmentalTargetsEnabled: true,
   automaticRespawnEnabled: true,
@@ -116,13 +116,13 @@ export const BOATS = {
       shorelineBounce: 0.24,
       buoyancy: {
         samplePoints: [
-          { x: -0.62, y: -0.6, z: 1.2, strength: 0.9 },
-          { x: 0.62, y: -0.6, z: 1.2, strength: 0.9 },
-          { x: -0.62, y: -0.6, z: 0, strength: 1 },
-          { x: 0.62, y: -0.6, z: 0, strength: 1 },
-          { x: -0.55, y: -0.6, z: -1.2, strength: 0.9 },
-          { x: 0.55, y: -0.6, z: -1.2, strength: 0.9 },
-          { x: 0, y: -0.6, z: 0, strength: 1 },
+          { x: -0.62, y: -0.8, z: 1.2, strength: 0.9 },
+          { x: 0.62, y: -0.8, z: 1.2, strength: 0.9 },
+          { x: -0.62, y: -0.8, z: 0, strength: 1 },
+          { x: 0.62, y: -0.8, z: 0, strength: 1 },
+          { x: -0.55, y: -0.8, z: -1.2, strength: 0.9 },
+          { x: 0.55, y: -0.8, z: -1.2, strength: 0.9 },
+          { x: 0, y: -0.8, z: 0, strength: 1 },
         ],
         buoyancySpring: 24,
         buoyancyDamping: 5.2,

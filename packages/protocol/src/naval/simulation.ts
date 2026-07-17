@@ -112,10 +112,12 @@ export function simulateBoat(
   time: number,
   boatDefinition: BoatDefinition = BOATS.BALANCED_SKIF,
   sailingInput?: SailingSimulationInput,
+  speedMultiplier = 1,
 ): BoatSnapshot {
   const dt = Math.min(0.1, Math.max(0, dtRaw));
   const d = boatDefinition;
   const h = d.handling;
+  const boost = Math.max(1, speedMultiplier);
   const forward = { x: Math.sin(state.yaw), z: Math.cos(state.yaw) };
   const right = { x: Math.cos(state.yaw), z: -Math.sin(state.yaw) };
   let velocityX = Number.isFinite(state.velocityX)
@@ -184,14 +186,16 @@ export function simulateBoat(
         sailingInput.sailing.physics,
       )
     : 1;
-  forwardVelocity += ((rowingForce + sailingForce) / h.mass) * dt * speedLimit;
+  forwardVelocity +=
+    (((rowingForce + sailingForce) * boost) / h.mass) * dt * speedLimit;
   const maximumForwardSpeed = sailingInput
-    ? sailingInput.rowing.maximumForwardSpeed +
-      sailingInput.sailing.physics.maximumSailBonusSpeed
-    : h.maximumForwardSpeed;
+    ? (sailingInput.rowing.maximumForwardSpeed +
+        sailingInput.sailing.physics.maximumSailBonusSpeed) *
+      boost
+    : h.maximumForwardSpeed * boost;
   const maximumReverseSpeed = sailingInput
-    ? sailingInput.rowing.maximumReverseSpeed
-    : h.maximumReverseSpeed;
+    ? sailingInput.rowing.maximumReverseSpeed * boost
+    : h.maximumReverseSpeed * boost;
   forwardVelocity = Math.min(
     maximumForwardSpeed,
     Math.max(-maximumReverseSpeed, forwardVelocity),

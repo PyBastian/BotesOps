@@ -42,18 +42,29 @@ export interface AccessibilitySettings {
   cameraShake: number;
 }
 
+export interface MobileControlSettings {
+  layout: "STANDARD" | "LEFT_HANDED";
+  uiScale: number;
+  opacity: number;
+  aimSensitivity: number;
+  hapticsEnabled: boolean;
+  autoFullscreen: boolean;
+}
+
 export interface LocalPlayerProfile {
-  version: 3;
+  version: 4;
   displayName: string;
   loadout: PlayerLoadoutSelection;
   graphicsSettings: GraphicsSettings;
   audioSettings: AudioSettings;
   minimapSettings: MinimapSettings;
   accessibilitySettings: AccessibilitySettings;
+  mobileControls: MobileControlSettings;
 }
 
-const KEY = "tidefire:player-profile:v3";
+const KEY = "tidefire:player-profile:v4";
 const LEGACY_KEYS = [
+  "tidefire:player-profile:v3",
   "tidefire:player-profile:v2",
   "naval-arena:player-profile:v1",
 ];
@@ -91,22 +102,34 @@ export const DEFAULT_ACCESSIBILITY_SETTINGS: AccessibilitySettings = {
   colorblindMarkers: false,
   cameraShake: 0.7,
 };
+export const DEFAULT_MOBILE_CONTROLS: MobileControlSettings = {
+  layout: "STANDARD",
+  uiScale: 1,
+  opacity: 0.82,
+  aimSensitivity: 1,
+  hapticsEnabled: true,
+  autoFullscreen: true,
+};
 
 export const defaultPlayerProfile = (): LocalPlayerProfile => ({
-  version: 3,
+  version: 4,
   displayName: "",
   loadout: structuredClone(DEFAULT_PLAYER_LOADOUT),
   graphicsSettings: { ...DEFAULT_GRAPHICS_SETTINGS },
   audioSettings: { ...DEFAULT_AUDIO_SETTINGS },
   minimapSettings: { ...DEFAULT_MINIMAP_SETTINGS },
   accessibilitySettings: { ...DEFAULT_ACCESSIBILITY_SETTINGS },
+  mobileControls: { ...DEFAULT_MOBILE_CONTROLS },
 });
 
 export function parsePlayerProfile(raw: unknown): LocalPlayerProfile {
   const defaults = defaultPlayerProfile();
   if (
     !record(raw) ||
-    (raw.version !== 1 && raw.version !== 2 && raw.version !== 3)
+    (raw.version !== 1 &&
+      raw.version !== 2 &&
+      raw.version !== 3 &&
+      raw.version !== 4)
   )
     return defaults;
   const loadout = sanitizePlayerLoadout(raw.loadout).loadout;
@@ -116,8 +139,9 @@ export function parsePlayerProfile(raw: unknown): LocalPlayerProfile {
   const accessibility = record(raw.accessibilitySettings)
     ? raw.accessibilitySettings
     : {};
+  const mobile = record(raw.mobileControls) ? raw.mobileControls : {};
   return {
-    version: 3,
+    version: 4,
     displayName:
       typeof raw.displayName === "string" ? raw.displayName.slice(0, 20) : "",
     loadout,
@@ -173,6 +197,14 @@ export function parsePlayerProfile(raw: unknown): LocalPlayerProfile {
       highContrast: boolean(accessibility.highContrast, false),
       colorblindMarkers: boolean(accessibility.colorblindMarkers, false),
       cameraShake: unit(accessibility.cameraShake, 0.7),
+    },
+    mobileControls: {
+      layout: mobile.layout === "LEFT_HANDED" ? "LEFT_HANDED" : "STANDARD",
+      uiScale: clamp(number(mobile.uiScale, 1), 0.85, 1.25),
+      opacity: clamp(number(mobile.opacity, 0.82), 0.45, 1),
+      aimSensitivity: clamp(number(mobile.aimSensitivity, 1), 0.5, 1.5),
+      hapticsEnabled: boolean(mobile.hapticsEnabled, true),
+      autoFullscreen: boolean(mobile.autoFullscreen, true),
     },
   };
 }

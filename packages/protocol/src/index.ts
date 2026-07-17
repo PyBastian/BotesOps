@@ -19,3 +19,4 @@ export * from "./naval/loadout.js";
 export * from "./naval/roomSummary.js";
 export * from "./naval/simulation.js";
 export * from "./naval/sailing.js";
+export * from "./naval/powerups.js";

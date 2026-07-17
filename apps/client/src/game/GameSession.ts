@@ -23,10 +23,15 @@ import { PerformanceOverlay } from "../ui/PerformanceOverlay";
 import { NetworkDiagnostics } from "../network/NetworkDiagnostics";
 import { getPointerWorldAim, type AimPoint } from "../input/PointerProjector";
 import {
+  DEFAULT_GRAPHICS_SETTINGS,
   DEFAULT_MINIMAP_SETTINGS,
   type LocalPlayerProfile,
 } from "../profile/PlayerProfile";
 import { MinimapView } from "../minimap/MinimapView";
+import type { MobileExperienceController } from "../platform/MobileExperienceController";
+import { MobileControlsView } from "../input/mobile/MobileControlsView";
+import { MobileGameHud } from "../ui/mobile/MobileGameHud";
+import { MatchOverlay } from "../ui/MatchOverlay";
 import { bindGameRoom } from "./bindGameRoom";
 import {
   WeaponTriggerController,
@@ -39,6 +44,7 @@ export interface GameSessionOptions {
   leave: () => void;
   publicConfig?: PublicGameConfig;
   profile?: LocalPlayerProfile;
+  mobileExperience?: MobileExperienceController;
   saveProfile?: () => void;
   onError?: (error: unknown) => void;
 }
@@ -48,6 +54,7 @@ export class GameSession {
   private readonly container: HTMLElement;
   private readonly leave: () => void;
   private readonly profile?: LocalPlayerProfile;
+  private readonly mobileExperience?: MobileExperienceController;
   private readonly saveProfile: () => void;
   private readonly onError: (error: unknown) => void;
   private renderer!: WorldRenderer;
@@ -56,6 +63,10 @@ export class GameSession {
   private loop!: GameLoop;
   private hud!: GameHud;
   private minimap!: MinimapView;
+  private mobileControls?: MobileControlsView;
+  private mobileHud?: MobileGameHud;
+  private match!: MatchOverlay;
+  private mobileDisposer?: () => unknown;
   private overlay = new ConnectionOverlay();
   private loading!: LoadingOverlay;
   private performance!: PerformanceOverlay;
@@ -78,6 +89,8 @@ export class GameSession {
   private waterImpacts = 0;
   private islandImpacts = 0;
   private ambientAudioAccumulator = 0;
+  private cachedOceanConfig?: ReturnType<typeof createOceanConfig>;
+  private cachedOceanConfigKey = "";
   private lastFrameTimeMs = 0;
   private readonly reducedMotion: boolean;
   private readonly publicConfig?: PublicGameConfig;
@@ -93,6 +106,7 @@ export class GameSession {
     this.leave = options.leave;
     this.publicConfig = options.publicConfig;
     this.profile = options.profile;
+    this.mobileExperience = options.mobileExperience;
     this.saveProfile = options.saveProfile ?? (() => undefined);
     this.onError = options.onError ?? (() => undefined);
     this.reducedMotion =
@@ -103,12 +117,21 @@ export class GameSession {
   async initialize() {
     if (this.disposed) throw new Error("Gameplay session is disposed");
     if (this.initialized) return;
+    const graphicsSettings = this.mobileExperience?.mobile
+      ? {
+          ...(this.profile?.graphicsSettings ?? DEFAULT_GRAPHICS_SETTINGS),
+          shadowsEnabled: false,
+          environmentQuality: "LOW" as const,
+          effectsQuality: "LOW" as const,
+          maxPixelRatio: 1 as const,
+        }
+      : this.profile?.graphicsSettings;
     this.renderer = new WorldRenderer(
       this.container,
       this.room.sessionId,
       this.room.state,
       this.publicConfig,
-      this.profile?.graphicsSettings,
+      graphicsSettings,
     );
     this.renderer.camera.setReducedMotion(this.reducedMotion);
     this.loading = new LoadingOverlay();
@@ -138,12 +161,56 @@ export class GameSession {
       if (!this.publicConfig.audio.enabled) this.audio.setMasterVolume(0);
     }
     this.hud = new GameHud(this.name, this.room.roomId, this.leave);
+    this.match = new MatchOverlay(this.leave, () =>
+      this.room.send(NAVAL_CLIENT_MESSAGE.REQUEST_REMATCH),
+    );
     this.minimap = new MinimapView(
       this.room.state,
       this.room.sessionId,
       this.profile?.minimapSettings ?? { ...DEFAULT_MINIMAP_SETTINGS },
       this.saveProfile,
     );
+    if (this.mobileExperience?.mobile && this.profile) {
+      this.input.setMobileMode(true);
+      this.mobileControls = new MobileControlsView(
+        this.renderer.renderer.domElement,
+        this.input,
+        this.profile.mobileControls,
+        {
+          zoom: (delta) => this.renderer.camera.zoom(delta),
+          pause: () => this.mobileControls?.setPaused(true),
+        },
+      );
+      this.mobileHud = new MobileGameHud(this.profile, this.room.roomId, {
+        fullscreen: () => this.mobileExperience?.requestImmersive(true),
+        pause: () => this.mobileControls?.setPaused(true),
+        resume: () => this.mobileControls?.setPaused(false),
+        leave: this.leave,
+        changed: () => {
+          this.mobileControls?.setSettings(this.profile!.mobileControls);
+          this.container.classList.toggle(
+            "high-contrast",
+            this.profile!.accessibilitySettings.highContrast,
+          );
+          this.renderer.camera.setReducedMotion(
+            this.profile!.accessibilitySettings.reducedMotion,
+          );
+          this.saveProfile();
+        },
+      });
+      this.minimap.setMobileMode(true, (expanded) =>
+        this.mobileControls?.setPaused(expanded),
+      );
+      this.mobileDisposer = this.mobileExperience.subscribe(({ portrait }) => {
+        this.input.enabled = !portrait;
+        this.mobileControls?.setBlocked(portrait);
+        if (portrait) {
+          this.input.clearMobileState();
+          this.weapon.cancel();
+          this.mobileHud?.setMessage("ROTATE DEVICE TO SAIL");
+        }
+      });
+    }
     if (this.profile) {
       this.audio.setMasterVolume(
         this.profile.audioSettings.muted ||
@@ -162,10 +229,13 @@ export class GameSession {
       this.hud.element,
       this.minimap.element,
       this.overlay.element,
+      this.match.element,
       this.loading.element,
       this.performance.element,
       this.debug.element,
     );
+    if (this.mobileControls) this.container.append(this.mobileControls.element);
+    if (this.mobileHud) this.container.append(this.mobileHud.element);
     const unlockAudio = () => this.audio.unlock();
     this.container.addEventListener("pointerdown", unlockAudio, { once: true });
     this.disposers.push(() =>
@@ -177,7 +247,7 @@ export class GameSession {
       this.onError(error);
     });
     this.attach();
-    this.input.enabled = true;
+    this.input.enabled = false;
     await this.renderer.initialize();
     this.initialized = true;
   }
@@ -217,6 +287,10 @@ export class GameSession {
     if (this.renderer)
       delete this.renderer.renderer.domElement.dataset.gameLoop;
     this.input?.dispose();
+    this.mobileDisposer?.();
+    this.mobileControls?.dispose();
+    this.mobileHud?.dispose();
+    this.match?.dispose();
     this.disposers.splice(0).forEach((d) => d());
     this.hud?.element.remove();
     this.minimap?.dispose();
@@ -265,10 +339,26 @@ export class GameSession {
           this.islandImpacts,
         );
       },
+      showPowerup: (kind, seconds) => {
+        this.hud.showPowerup(kind, seconds);
+        this.mobileHud?.showPowerup(kind, seconds);
+      },
     });
   }
   private update(dt: number) {
     const startedAt = performance.now();
+    this.match.update(this.room.state, this.room.sessionId);
+    const canControl =
+      this.room.state.matchState === "PLAYING" &&
+      !(this.mobileExperience?.portrait ?? false);
+    if (this.input.enabled !== canControl) {
+      this.input.enabled = canControl;
+      if (!canControl) {
+        this.input.clear();
+        this.weapon.cancel();
+        this.aimPoint = null;
+      }
+    }
     this.loading.update(this.renderer.assets.progress());
     this.performance.update(
       dt,
@@ -281,7 +371,7 @@ export class GameSession {
     this.probeAccumulator += dt;
     this.ambientAudioAccumulator += dt;
     const controls = this.input.snapshot();
-    if (controls.recover) {
+    if (canControl && controls.recover) {
       this.recoveryHeld += dt;
       if (this.recoveryHeld >= 2 && !this.recoverySent) {
         this.room.send(NAVAL_CLIENT_MESSAGE.RECOVER_BOAT);
@@ -315,7 +405,7 @@ export class GameSession {
       this.publicConfig?.networking.inputSendRateHz ?? CLIENT_INPUT_RATE;
     const aimRate =
       this.publicConfig?.networking.aimSendRateHz ?? AIM_NETWORK_RATE;
-    if (this.sendAccumulator >= 1 / inputRate) {
+    if (canControl && this.sendAccumulator >= 1 / inputRate) {
       const sample = this.sendAccumulator;
       this.sendAccumulator = 0;
       const input: BoatInputMessage = {
@@ -326,7 +416,7 @@ export class GameSession {
       this.room.send(NAVAL_CLIENT_MESSAGE.BOAT_INPUT, input);
       this.prediction.apply(input, sample, this.room.state);
     }
-    if (this.aimPoint && this.aimAccumulator >= 1 / aimRate) {
+    if (canControl && this.aimPoint && this.aimAccumulator >= 1 / aimRate) {
       this.aimAccumulator = 0;
       this.room.send(NAVAL_CLIENT_MESSAGE.WEAPON_AIM, {
         inputSequence: ++this.aimSequence,
@@ -382,6 +472,7 @@ export class GameSession {
         this.prediction.rendered.yaw,
         this.prediction.rendered.pitch,
         this.prediction.rendered.roll,
+        this.prediction.rendered.linearSpeed,
         dt,
         this.aimPoint ?? undefined,
         controls.secondaryPressed,
@@ -415,6 +506,14 @@ export class GameSession {
         border,
         this.room.state,
       );
+      this.mobileHud?.update(
+        local,
+        aimState,
+        this.weapon.reloading,
+        border,
+        this.room.state,
+      );
+      this.mobileControls?.update(this.weapon.charge, this.weapon.reloading);
       const weapon =
         this.publicConfig?.weapons.definitions[local.weaponDefinitionId] ??
         BASIC_CANNON;
@@ -460,16 +559,24 @@ export class GameSession {
   }
 
   private createOceanConfig() {
+    const state = this.room.state;
     const physics = this.publicConfig?.ocean.physics;
-    const seaState =
-      this.publicConfig?.ocean.seaStates[this.room.state.seaState];
-    return createOceanConfig(
-      this.room.state.oceanSeed || this.room.state.mapSeed,
-      this.room.state.turbulence,
+    const seaState = this.publicConfig?.ocean.seaStates[state.seaState];
+    const seed = state.oceanSeed || state.mapSeed;
+    const amplitude = seaState?.amplitudeMultiplier ?? 1;
+    const speed = seaState?.speedMultiplier ?? 1;
+    const key = `${seed}:${state.turbulence}:${amplitude}:${speed}`;
+    if (key === this.cachedOceanConfigKey && this.cachedOceanConfig)
+      return this.cachedOceanConfig;
+    this.cachedOceanConfigKey = key;
+    this.cachedOceanConfig = createOceanConfig(
+      seed,
+      state.turbulence,
       physics,
-      seaState?.amplitudeMultiplier ?? 1,
-      seaState?.speedMultiplier ?? 1,
+      amplitude,
+      speed,
     );
+    return this.cachedOceanConfig;
   }
 
   private playSpatial(id: string, x: number, z: number) {
@@ -486,6 +593,7 @@ export class GameSession {
     });
   }
   private sendTrigger(action: TriggerAction) {
+    if (action.type === "START") this.audio.play("cannon-charge", "ui");
     const message = {
       weaponSlot: "PRIMARY",
       clientShotSequence: action.sequence,
@@ -502,7 +610,7 @@ export class GameSession {
 
   private requestSail(direction: -1 | 1) {
     const boat = this.room.state.players.get(this.room.sessionId);
-    if (!boat || !boat.alive || !this.publicConfig?.features.sailing) return;
+    if (!boat || !boat.alive || !this.publicConfig?.sailing.enabled) return;
     const current = (boat.targetSailState || boat.sailState || "FURLED") as
       | "FURLED"
       | "HALF"
@@ -513,6 +621,7 @@ export class GameSession {
         : { FURLED: "HALF", HALF: "FULL" };
     const target = states[current as keyof typeof states];
     if (!target) return;
+    this.playSpatial("sail-deploy", boat.x, boat.z);
     this.room.send(NAVAL_CLIENT_MESSAGE.SET_SAIL_STATE, {
       sailState: target,
       inputSequence: ++this.sailSequence,

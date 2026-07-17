@@ -4,14 +4,3 @@ environment:
 
 server:
   playground_enabled: false
-  monitoring_enabled: false
-
-feature_flags:
-  development_tuning_panel: false
-
-diagnostics:
-  enabled_in_development: false
-
-logging:
-  level: info
-  development_only_payloads: false

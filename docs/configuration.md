@@ -1,5 +1,7 @@
 # Configuration
 
+For a field-by-field tuning summary, see [`docs/tuning.md`](tuning.md).
+
 The server loads configuration once at startup and keeps the validated result immutable:
 
 ```text
@@ -30,9 +32,7 @@ Only these explicit mappings are accepted:
 | `PORT`               | `server.port`               | number               |
 | `HOST`               | `server.host`               | string               |
 | `LOG_LEVEL`          | `logging.level`             | enum                 |
-| `METRICS_ENABLED`    | `server.metrics_enabled`    | boolean              |
 | `PLAYGROUND_ENABLED` | `server.playground_enabled` | boolean              |
-| `MONITORING_ENABLED` | `server.monitoring_enabled` | boolean              |
 | `STEAM_APP_ID`       | `integrations.steam_app_id` | number               |
 | `ALLOWED_ORIGINS`    | `security.allowed_origins`  | comma-separated list |
 | `CLIENT_DIST`        | `server.client_dist`        | string               |

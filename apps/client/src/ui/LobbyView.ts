@@ -9,6 +9,7 @@ import { AudioManager } from "../assets/AudioManager";
 import type { LocalPlayerProfile } from "../profile/PlayerProfile";
 import { WorkshopPanel } from "./CustomizationView";
 import { MenuScene } from "./MenuScene";
+import { languageSelect, t } from "../i18n";
 const FALLBACK_PRESETS = {
   calm: 0.15,
   normal: 0.45,
@@ -37,13 +38,16 @@ export class LobbyView {
     private readonly publicConfig: PublicGameConfig | undefined,
     private readonly profile: LocalPlayerProfile,
     private readonly profileChanged?: () => void,
+    private readonly mobile = false,
   ) {
     this.element.className = "lobby";
+    this.element.dataset.mobileLobby = String(mobile);
     this.scene = new MenuScene(
       this.element,
       profile?.loadout,
       publicConfig,
       profile?.accessibilitySettings.reducedMotion,
+      mobile,
     );
     this.workshop = new WorkshopPanel(
       profile,
@@ -66,23 +70,24 @@ export class LobbyView {
     card.className = "lobby-card";
     const eyebrow = document.createElement("span");
     eyebrow.className = "eyebrow";
-    eyebrow.textContent = "Tidefire · naval arena";
+    eyebrow.textContent = t("Tidefire · naval arena");
     const title = document.createElement("h1");
     title.textContent = "TIDEFIRE";
     const subtitle = document.createElement("strong");
     subtitle.className = "menu-subtitle";
-    subtitle.textContent = "A Renaissance Dark-Fantasy Naval Arena";
+    subtitle.textContent = t("A Renaissance Dark-Fantasy Naval Arena");
     const intro = document.createElement("p");
-    intro.textContent =
-      "Master the wind. Command the cannon. Survive the cursed sea.";
-    this.name.placeholder = "Captain name";
+    intro.textContent = t(
+      "Master the wind. Command the cannon. Survive the cursed sea.",
+    );
+    this.name.placeholder = t("Captain name");
     this.name.value = initialName;
     this.name.maxLength = 20;
-    this.name.setAttribute("aria-label", "Captain name");
-    this.code.placeholder = "ROOM CODE";
+    this.name.setAttribute("aria-label", t("Captain name"));
+    this.code.placeholder = t("ROOM CODE");
     this.code.maxLength = 6;
     this.code.value = initialCode;
-    this.code.setAttribute("aria-label", "Room code");
+    this.code.setAttribute("aria-label", t("Room code"));
     this.code.oninput = () =>
       (this.code.value = normalizeRoomCode(this.code.value));
     const presets =
@@ -96,7 +101,7 @@ export class LobbyView {
     for (const [key, value] of Object.entries(presets)) {
       const option = document.createElement("option");
       option.value = key;
-      option.textContent = `${key[0]!.toUpperCase()}${key.slice(1)} sea · ${Math.round(value.turbulence * 100)}%`;
+      option.textContent = `${t(`${key[0]!.toUpperCase()}${key.slice(1)}`)} ${t("sea")} · ${Math.round(value.turbulence * 100)}%`;
       this.preset.append(option);
     }
     this.preset.value = publicConfig?.ocean.seaStates.normal
@@ -108,7 +113,7 @@ export class LobbyView {
     for (const [key, value] of Object.entries(winds)) {
       const option = document.createElement("option");
       option.value = key;
-      option.textContent = `${key[0]!.toUpperCase()}${key.slice(1)} wind · ${value.minimumSpeed.toFixed(0)}–${value.maximumSpeed.toFixed(0)} m/s`;
+      option.textContent = `${t(`${key[0]!.toUpperCase()}${key.slice(1)}`)} ${t("wind")} · ${value.minimumSpeed.toFixed(0)}–${value.maximumSpeed.toFixed(0)} m/s`;
       this.windPreset.append(option);
     }
     this.windPreset.value =
@@ -119,12 +124,12 @@ export class LobbyView {
     this.mapSize.value = String(
       publicConfig?.map.presets.standard?.size ?? 300,
     );
-    this.mapSize.setAttribute("aria-label", "Map size in metres");
+    this.mapSize.setAttribute("aria-label", t("Map size in metres"));
     this.mapSize.className = "compact-input";
     this.name.className = "wide-input";
     this.code.className = "room-input";
-    this.createButton.textContent = "Create Private Arena";
-    this.joinButton.textContent = "Join Arena";
+    this.createButton.textContent = t("Create Private Arena");
+    this.joinButton.textContent = t("Join Arena");
     this.createButton.className = "primary-action";
     this.joinButton.className = "secondary-action";
     for (const button of [this.createButton, this.joinButton]) {
@@ -160,39 +165,35 @@ export class LobbyView {
     this.error.role = "alert";
     const controls = document.createElement("small");
     controls.className = "control-hint";
-    controls.innerHTML =
-      '<span class="keycap">W</span><span class="keycap">S</span> throttle · <span class="keycap">A</span><span class="keycap">D</span> steer · <span class="keycap mouse-key">LMB</span> aim & fire';
+    controls.innerHTML = `<span class="keycap">W</span><span class="keycap">S</span> ${t("throttle")} · <span class="keycap">A</span><span class="keycap">D</span> ${t("steer")} · <span class="keycap mouse-key">LMB</span> ${t("aim & fire")}`;
+    const mobileControls = document.createElement("small");
+    mobileControls.className = "control-hint mobile-control-hint";
+    mobileControls.textContent = t(
+      "Left thumb: sail + steer · Right thumb: aim, charge, release",
+    );
     const createLabel = document.createElement("span");
     createLabel.className = "form-label";
-    createLabel.textContent = "New patrol";
+    createLabel.textContent = t("New patrol");
     const joinLabel = document.createElement("span");
     joinLabel.className = "form-label";
-    joinLabel.textContent = "Join by room code";
-    const publicLabel = document.createElement("span");
-    publicLabel.className = "form-label public-server-label";
-    publicLabel.textContent = "Public servers";
-    const publicServers = document.createElement("button");
-    publicServers.type = "button";
-    publicServers.className = "secondary-action public-server-button";
-    publicServers.disabled = true;
-    publicServers.textContent = "Coming later · no public rooms yet";
+    joinLabel.textContent = t("Join by room code");
     const settings = document.createElement("div");
     settings.className = "lobby-settings";
     settings.append(
       this.presetField(
-        "Sea conditions",
+        t("Sea conditions"),
         Object.entries(presets).map(([id, value]) => ({
           id,
-          label: `${id[0]!.toUpperCase()}${id.slice(1)} · ${Math.round(value.turbulence * 100)}%`,
+          label: `${t(`${id[0]!.toUpperCase()}${id.slice(1)}`)} · ${Math.round(value.turbulence * 100)}%`,
         })),
         this.preset,
         (id) => this.scene.updateConfiguration({ seaState: id }),
       ),
       this.presetField(
-        "Wind",
+        t("Wind"),
         Object.entries(winds).map(([id, value]) => ({
           id,
-          label: `${id[0]!.toUpperCase()}${id.slice(1)} · ${value.minimumSpeed.toFixed(0)}–${value.maximumSpeed.toFixed(0)}`,
+          label: `${t(`${id[0]!.toUpperCase()}${id.slice(1)}`)} · ${value.minimumSpeed.toFixed(0)}–${value.maximumSpeed.toFixed(0)}`,
         })),
         this.windPreset,
         (id) => this.scene.updateConfiguration({ windPreset: id }),
@@ -203,18 +204,20 @@ export class LobbyView {
     divider.className = "lobby-divider";
     const menuActions = document.createElement("nav");
     menuActions.className = "menu-actions";
-    menuActions.setAttribute("aria-label", "Main menu");
-    const howTo = button("How to Play", () => howDialog.showModal());
-    const settingsButton = button("Settings", () => settingsDialog.showModal());
-    const credits = button("Credits & Licenses", () =>
+    menuActions.setAttribute("aria-label", t("Main menu"));
+    const howTo = button(t("How to Play"), () => howDialog.showModal());
+    const settingsButton = button(t("Settings"), () =>
+      settingsDialog.showModal(),
+    );
+    const credits = button(t("Credits & Licenses"), () =>
       creditsDialog.showModal(),
     );
     const howDialog = this.infoDialog(
-      "How to Play",
+      t("How to Play"),
       "Raise and lower sails with Q and E. Use W/S to row, A/D to steer, and hold the primary mouse button to charge the cannon. Read the wind instrument, keep clear of islands, and use the tactical chart to track the arena.",
     );
     const creditsDialog = this.infoDialog(
-      "Credits & Licenses",
+      t("Credits & Licenses"),
       "Tidefire uses selected CC0 assets from Kenney’s Watercraft, Pirate, UI Audio, Interface Sounds, and Impact Sounds packs. Runtime provenance and modifications are documented in THIRD_PARTY_ASSETS.md.",
     );
     const settingsDialog = this.settingsDialog();
@@ -233,19 +236,20 @@ export class LobbyView {
       joinLabel,
       this.code,
       this.joinButton,
-      publicLabel,
-      publicServers,
       this.error,
       controls,
+      mobileControls,
     );
     card.classList.add("menu-play-card");
     this.workshop.element.classList.add("menu-workshop-card");
     this.workshop.element.hidden = true;
     const tabs = document.createElement("nav");
     tabs.className = "menu-tabs";
-    tabs.setAttribute("aria-label", "Captain menu");
-    const playTab = button("Play", () => showTab("play"));
-    const workshopTab = button("Captain’s Workshop", () => showTab("workshop"));
+    tabs.setAttribute("aria-label", t("Captain menu"));
+    const playTab = button(t("Play"), () => showTab("play"));
+    const workshopTab = button(t("Captain’s Workshop"), () =>
+      showTab("workshop"),
+    );
     playTab.className = "menu-tab selected";
     workshopTab.className = "menu-tab";
     tabs.append(playTab, workshopTab);
@@ -268,11 +272,11 @@ export class LobbyView {
   setConnecting(value: boolean) {
     this.createButton.disabled = value;
     this.joinButton.disabled = value;
-    this.error.textContent = value ? "Connecting…" : "";
+    this.error.textContent = value ? t("Connecting…") : "";
   }
   showError(message: string) {
     this.setConnecting(false);
-    this.error.textContent = message;
+    this.error.textContent = t(message);
   }
 
   dispose() {
@@ -292,14 +296,14 @@ export class LobbyView {
     field.className = "lobby-preset-field";
     const caption = document.createElement("span");
     caption.className = "form-label";
-    caption.textContent = label;
+    caption.textContent = t(label);
     const choices = document.createElement("div");
     choices.className = "lobby-preset-choices";
     for (const option of options) {
       const choice = document.createElement("button");
       choice.type = "button";
       choice.className = "lobby-preset-button";
-      choice.textContent = option.label;
+      choice.textContent = t(option.label);
       choice.setAttribute("aria-pressed", String(select.value === option.id));
       choice.onclick = () => {
         select.value = option.id;
@@ -321,10 +325,10 @@ export class LobbyView {
     const dialog = document.createElement("dialog");
     dialog.className = "menu-dialog";
     const heading = document.createElement("h2");
-    heading.textContent = title;
+    heading.textContent = t(title);
     const body = document.createElement("p");
-    body.textContent = copy;
-    const close = button("Return to chart", () => dialog.close());
+    body.textContent = t(copy);
+    const close = button(t("Return to chart"), () => dialog.close());
     close.className = "primary-action";
     dialog.append(heading, body, close);
     return dialog;
@@ -334,11 +338,11 @@ export class LobbyView {
     const dialog = document.createElement("dialog");
     dialog.className = "menu-dialog settings-dialog";
     const heading = document.createElement("h2");
-    heading.textContent = "Captain’s Settings";
+    heading.textContent = t("Captain’s Settings");
     dialog.append(heading);
     if (this.profile) {
       const master = range(
-        "Master volume",
+        t("Master volume"),
         this.profile.audioSettings.masterVolume,
         (value) => {
           this.profile!.audioSettings.masterVolume = value;
@@ -349,7 +353,7 @@ export class LobbyView {
         },
       );
       const effects = range(
-        "Effects volume",
+        t("Effects volume"),
         this.profile.audioSettings.effectsVolume,
         (value) => {
           this.profile!.audioSettings.effectsVolume = value;
@@ -358,7 +362,7 @@ export class LobbyView {
         },
       );
       const opacity = range(
-        "Minimap opacity",
+        t("Minimap opacity"),
         this.profile.minimapSettings.opacity,
         (value) => {
           this.profile!.minimapSettings.opacity = value;
@@ -366,17 +370,16 @@ export class LobbyView {
         },
       );
       const orientation = document.createElement("select");
-      orientation.innerHTML =
-        '<option value="HEADING_UP">Heading up</option><option value="NORTH_UP">North up</option>';
+      orientation.innerHTML = `<option value="HEADING_UP">${t("Heading up")}</option><option value="NORTH_UP">${t("North up")}</option>`;
       orientation.value = this.profile.minimapSettings.orientation;
       orientation.onchange = () => {
         this.profile!.minimapSettings.orientation =
           orientation.value === "NORTH_UP" ? "NORTH_UP" : "HEADING_UP";
         this.profileChanged?.();
       };
-      const orientationField = field("Minimap orientation", orientation);
+      const orientationField = field(t("Minimap orientation"), orientation);
       const reduced = checkbox(
-        "Reduced motion",
+        t("Reduced motion"),
         this.profile.accessibilitySettings.reducedMotion,
         (value) => {
           this.profile!.accessibilitySettings.reducedMotion = value;
@@ -385,11 +388,69 @@ export class LobbyView {
         },
       );
       const contrast = checkbox(
-        "High-contrast instruments",
+        t("High-contrast instruments"),
         this.profile.accessibilitySettings.highContrast,
         (value) => {
           this.profile!.accessibilitySettings.highContrast = value;
           this.element.classList.toggle("high-contrast", value);
+          this.profileChanged?.();
+        },
+      );
+      const mobileHeading = document.createElement("h3");
+      mobileHeading.className = "settings-section-heading";
+      mobileHeading.textContent = t("Touch deck");
+      const mobileLayout = document.createElement("select");
+      mobileLayout.innerHTML = `<option value="STANDARD">${t("Standard control layout")}</option><option value="LEFT_HANDED">${t("Left-handed control layout")}</option>`;
+      mobileLayout.value = this.profile.mobileControls.layout;
+      mobileLayout.onchange = () => {
+        this.profile!.mobileControls.layout =
+          mobileLayout.value === "LEFT_HANDED" ? "LEFT_HANDED" : "STANDARD";
+        this.profileChanged?.();
+      };
+      const touchLayout = field(t("Control layout"), mobileLayout);
+      const touchScale = boundedRange(
+        t("Control scale"),
+        this.profile.mobileControls.uiScale,
+        0.85,
+        1.25,
+        (value) => {
+          this.profile!.mobileControls.uiScale = value;
+          this.profileChanged?.();
+        },
+      );
+      const touchOpacity = boundedRange(
+        t("Control opacity"),
+        this.profile.mobileControls.opacity,
+        0.45,
+        1,
+        (value) => {
+          this.profile!.mobileControls.opacity = value;
+          this.profileChanged?.();
+        },
+      );
+      const touchSensitivity = boundedRange(
+        t("Aim sensitivity"),
+        this.profile.mobileControls.aimSensitivity,
+        0.5,
+        1.5,
+        (value) => {
+          this.profile!.mobileControls.aimSensitivity = value;
+          this.profileChanged?.();
+        },
+      );
+      const haptics = checkbox(
+        t("Touch haptics"),
+        this.profile.mobileControls.hapticsEnabled,
+        (value) => {
+          this.profile!.mobileControls.hapticsEnabled = value;
+          this.profileChanged?.();
+        },
+      );
+      const autoFullscreen = checkbox(
+        t("Request landscape fullscreen"),
+        this.profile.mobileControls.autoFullscreen,
+        (value) => {
+          this.profile!.mobileControls.autoFullscreen = value;
           this.profileChanged?.();
         },
       );
@@ -400,9 +461,18 @@ export class LobbyView {
         orientationField,
         reduced,
         contrast,
+        mobileHeading,
+        touchLayout,
+        touchScale,
+        touchOpacity,
+        touchSensitivity,
+        haptics,
+        autoFullscreen,
       );
     }
-    const close = button("Save and close", () => dialog.close());
+    const language = field(t("Language"), languageSelect());
+    dialog.append(language);
+    const close = button(t("Save and close"), () => dialog.close());
     close.className = "primary-action";
     dialog.append(close);
     return dialog;
@@ -431,6 +501,23 @@ function range(label: string, value: number, change: (value: number) => void) {
   input.type = "range";
   input.min = "0";
   input.max = "1";
+  input.step = "0.05";
+  input.value = String(value);
+  input.oninput = () => change(Number(input.value));
+  return field(label, input);
+}
+
+function boundedRange(
+  label: string,
+  value: number,
+  minimum: number,
+  maximum: number,
+  change: (value: number) => void,
+) {
+  const input = document.createElement("input");
+  input.type = "range";
+  input.min = String(minimum);
+  input.max = String(maximum);
   input.step = "0.05";
   input.value = String(value);
   input.oninput = () => change(Number(input.value));

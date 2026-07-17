@@ -24,6 +24,8 @@ import {
   type PublicRoomRuntimeConfig,
   type ConnectionOptions,
   TargetState,
+  PowerupState,
+  POWERUP_KINDS,
   createOceanConfig,
   type OceanConfig,
 } from "@game/protocol";
@@ -53,6 +55,9 @@ const COLORS = [
   0x67e8f9, 0xfda4af, 0xc4b5fd, 0x86efac, 0xfde68a, 0xfdba74, 0x93c5fd,
   0xf0abfc,
 ];
+const MATCH_COUNTDOWN_SECONDS = 3;
+const MATCH_DURATION_SECONDS = 300;
+const MATCH_SCORE_LIMIT = 5;
 const loadoutCatalog = {
   boatIds: new Set(
     Object.values(gameConfig.boats.definitions)
@@ -133,6 +138,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
   maxMessagesPerSecond = 60;
   private codes?: RoomCodeService;
   private readonly sailAssetRefs = new Map<string, string>();
+  private readonly rematchVotes = new Set<string>();
   readonly navalRuntime: NavalRuntime = {
     inputs: new Map(),
     aimTargets: new Map(),
@@ -146,6 +152,8 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     projectileCounter: 0,
     sailSequences: new Map(),
     sailCooldownUntil: new Map(),
+    activePowerups: new Map(),
+    powerupRespawns: new Map(),
   };
   roomConfig!: RoomRuntimeConfig;
   oceanConfig!: OceanConfig;
@@ -166,7 +174,6 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     const s = this.roomConfig;
     const runtimeWind = toRuntimeWindDefinition(gameConfig);
     this.windDefinition = {
-      enabled: runtimeWind.enabled,
       preset: runtimeWind.presets[s.wind.preset]!,
       seed: runtimeWind.seed ^ s.ocean.seed,
       baseDirectionDeg: runtimeWind.baseDirectionDeg,
@@ -225,6 +232,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     );
     if (this.state.environmentalTargetsEnabled && gameConfig.targets.enabled)
       this.spawnTargets();
+    this.spawnPowerups();
     this.onMessage(NAVAL_CLIENT_MESSAGE.BOAT_INPUT, (client, payload) => {
       const current = this.navalRuntime.inputs.get(client.sessionId);
       const input = validateBoatInput(payload, current?.sequence ?? -1);
@@ -244,6 +252,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       const boat = this.state.players.get(client.sessionId);
       if (
         trigger &&
+        this.state.matchState === "PLAYING" &&
         boat?.alive &&
         !boat.invulnerable &&
         !this.navalRuntime.triggerStarted.has(client.sessionId) &&
@@ -268,7 +277,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     });
     this.onMessage(NAVAL_CLIENT_MESSAGE.TRIGGER_RELEASE, (client, payload) => {
       const trigger = validateTrigger(payload);
-      if (trigger)
+      if (trigger && this.state.matchState === "PLAYING")
         fireProjectile(this, client.sessionId, trigger.clientShotSequence);
     });
     this.onMessage(NAVAL_CLIENT_MESSAGE.TRIGGER_CANCEL, (client, payload) => {
@@ -296,7 +305,7 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       if (
         !message ||
         !boat?.alive ||
-        !gameConfig.feature_flags.sailing ||
+        !gameConfig.sailing.enabled ||
         !gameConfig.sailing.enabled ||
         !this.boatSupportsSail(boat.boatDefinitionId)
       )
@@ -322,6 +331,9 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     });
     this.onMessage(NAVAL_CLIENT_MESSAGE.RECOVER_BOAT, (client) => {
       recoverBoat(this, client.sessionId);
+    });
+    this.onMessage(NAVAL_CLIENT_MESSAGE.REQUEST_REMATCH, (client) => {
+      this.requestRematch(client.sessionId);
     });
     this.onMessage(CLIENT_MESSAGE.LATENCY_PROBE, (client, payload) => {
       const nonce = validateNonce(payload);
@@ -485,11 +497,16 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       client.sessionId,
       this.state.simulationTime + 2,
     );
+    this.beginCountdownIfNeeded();
   }
   onDrop(client: Client) {
     const boat = this.state.players.get(client.sessionId);
     if (boat) boat.connected = false;
     this.cancel(client.sessionId);
+    this.rematchVotes.delete(client.sessionId);
+    this.state.rematchVotes = this.rematchVotes.size;
+    if (![...this.state.players.values()].some((player) => player.connected))
+      this.resetToWaiting();
     void this.allowReconnection(
       client,
       gameConfig.server.reconnection_window_seconds,
@@ -516,8 +533,10 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       allowedAmmunitionIds: Object.values(gameConfig.ammunition.definitions)
         .filter((definition) => definition.enabled)
         .map((definition) => definition.id),
-      matchState: "WAITING",
-      joinable: this.state.players.size < this.maxClients,
+      matchState: this.state.matchState,
+      joinable:
+        this.state.matchState !== "ENDING" &&
+        this.state.players.size < this.maxClients,
     };
   }
   onLeave(client: Client) {
@@ -532,6 +551,10 @@ export class WorldRoom extends Room<{ state: WorldState }> {
     this.navalRuntime.recoveryUntil.delete(client.sessionId);
     this.navalRuntime.sailSequences.delete(client.sessionId);
     this.navalRuntime.sailCooldownUntil.delete(client.sessionId);
+    this.navalRuntime.activePowerups.delete(client.sessionId);
+    this.rematchVotes.delete(client.sessionId);
+    this.state.rematchVotes = this.rematchVotes.size;
+    if (this.state.players.size === 0) this.resetToWaiting();
   }
   async onDispose() {
     for (const sessionId of this.sailAssetRefs.keys())
@@ -569,6 +592,34 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       this.state.targets.set(target.id, target);
     }
   }
+  private spawnPowerups() {
+    for (const [index, kind] of POWERUP_KINDS.entries()) {
+      const occupied = [
+        ...this.state.players.values(),
+        ...this.state.powerups.values(),
+      ];
+      const spawn = safeSpawn(
+        index + 8,
+        this.state.mapSize,
+        [...this.state.islands],
+        occupied,
+        {
+          islandDistance: 10,
+          boatDistance: 7,
+          spawnDistance: this.state.mapSize * 0.2,
+        },
+      );
+      const powerup = new PowerupState();
+      Object.assign(powerup, {
+        id: `powerup-${index}`,
+        kind,
+        x: spawn.x,
+        y: 0.7,
+        z: spawn.z,
+      });
+      this.state.powerups.set(powerup.id, powerup);
+    }
+  }
 
   publicRoomConfig(): PublicRoomRuntimeConfig {
     return {
@@ -584,6 +635,158 @@ export class WorldRoom extends Room<{ state: WorldState }> {
       serverTickRateHz: this.state.serverTickRateHz,
       serverPatchRateMs: this.state.serverPatchRateMs,
     };
+  }
+
+  advanceMatch() {
+    const state = this.state;
+    if (state.matchState === "WAITING") {
+      this.beginCountdownIfNeeded();
+      return;
+    }
+    if (
+      state.matchState === "COUNTDOWN" &&
+      state.simulationTime >= state.matchCountdownEndsAt
+    ) {
+      state.matchState = "PLAYING";
+      state.matchEndsAt = state.simulationTime + MATCH_DURATION_SECONDS;
+      return;
+    }
+    if (state.matchState !== "PLAYING") return;
+    const players = [...state.players.values()].filter(
+      (player) => player.connected,
+    );
+    if (players.length === 0) {
+      this.resetToWaiting();
+      return;
+    }
+    const scored = players.filter(
+      (player) => player.kills >= MATCH_SCORE_LIMIT,
+    );
+    if (scored.length > 0) {
+      this.endMatch(scored[0]!.id);
+      return;
+    }
+    if (state.simulationTime < state.matchEndsAt) return;
+    const highest = Math.max(0, ...players.map((player) => player.kills));
+    const leaders = players.filter((player) => player.kills === highest);
+    this.endMatch(leaders.length === 1 ? leaders[0]!.id : "");
+  }
+
+  private beginCountdownIfNeeded() {
+    if (
+      this.state.matchState !== "WAITING" ||
+      ![...this.state.players.values()].some((player) => player.connected)
+    )
+      return;
+    this.state.matchState = "COUNTDOWN";
+    this.state.matchCountdownEndsAt =
+      this.state.simulationTime + MATCH_COUNTDOWN_SECONDS;
+    this.state.matchEndsAt = 0;
+    this.state.winnerId = "";
+    this.state.rematchVotes = 0;
+    this.state.matchRound++;
+  }
+
+  private endMatch(winnerId: string) {
+    this.state.matchState = "ENDING";
+    this.state.winnerId = winnerId;
+    this.state.matchEndsAt = this.state.simulationTime;
+    this.state.rematchVotes = 0;
+    this.rematchVotes.clear();
+    this.state.projectiles.clear();
+    this.state.powerups.clear();
+    this.navalRuntime.powerupRespawns.clear();
+    this.navalRuntime.activePowerups.clear();
+    this.spawnPowerups();
+    this.navalRuntime.triggerStarted.clear();
+    this.navalRuntime.inputs.clear();
+    this.navalRuntime.aimTargets.clear();
+  }
+
+  requestRematch(sessionId: string) {
+    if (this.state.matchState !== "ENDING") return;
+    const player = this.state.players.get(sessionId);
+    if (!player?.connected) return;
+    this.rematchVotes.add(sessionId);
+    this.state.rematchVotes = this.rematchVotes.size;
+    const connected = [...this.state.players.values()].filter(
+      (candidate) => candidate.connected,
+    );
+    if (
+      connected.length > 0 &&
+      connected.every((candidate) => this.rematchVotes.has(candidate.id))
+    )
+      this.resetMatch();
+  }
+
+  private resetMatch() {
+    this.state.projectiles.clear();
+    this.state.powerups.clear();
+    this.navalRuntime.powerupRespawns.clear();
+    this.navalRuntime.activePowerups.clear();
+    this.spawnPowerups();
+    this.state.targets.forEach((target) => {
+      target.health = 1;
+      target.respawnAt = 0;
+    });
+    this.navalRuntime.inputs.clear();
+    this.navalRuntime.aimTargets.clear();
+    this.navalRuntime.triggerStarted.clear();
+    this.navalRuntime.reloadUntil.clear();
+    this.navalRuntime.lastShotSequence.clear();
+    this.navalRuntime.collisionCooldown.clear();
+    this.navalRuntime.environmentDamageCooldown.clear();
+    this.navalRuntime.recoveryUntil.clear();
+    this.navalRuntime.sailSequences.clear();
+    this.navalRuntime.sailCooldownUntil.clear();
+    this.rematchVotes.clear();
+    this.state.rematchVotes = 0;
+    this.state.winnerId = "";
+    this.state.matchState = "COUNTDOWN";
+    this.state.matchCountdownEndsAt =
+      this.state.simulationTime + MATCH_COUNTDOWN_SECONDS;
+    this.state.matchEndsAt = 0;
+    this.state.matchRound++;
+    for (const boat of this.state.players.values()) {
+      Object.assign(boat, {
+        health: boat.maxHealth,
+        alive: true,
+        invulnerable: true,
+        respawnAt: 0,
+        kills: 0,
+        deaths: 0,
+        linearSpeed: 0,
+        angularSpeed: 0,
+        velocityX: 0,
+        velocityY: 0,
+        velocityZ: 0,
+        yawVelocity: 0,
+        pitchVelocity: 0,
+        rollVelocity: 0,
+        grounded: false,
+        inShallowWater: false,
+        sailState: "FURLED",
+        targetSailState: "FURLED",
+        sailDeployment: 0,
+        rowingForce: 0,
+        sailingForce: 0,
+        crosswindForce: 0,
+        sailTransitionStartedAtTick: this.state.serverTick,
+      });
+      this.navalRuntime.invulnerableUntil.set(
+        boat.id,
+        this.state.simulationTime + 2,
+      );
+    }
+  }
+
+  private resetToWaiting() {
+    this.rematchVotes.clear();
+    this.state.matchState = "WAITING";
+    this.state.matchCountdownEndsAt = 0;
+    this.state.matchEndsAt = 0;
+    this.state.winnerId = "";
+    this.state.rematchVotes = 0;
   }
 
   private boatSupportsSail(id: string) {

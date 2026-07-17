@@ -7,6 +7,7 @@ import {
   type WorldState,
 } from "@game/protocol";
 import { CustomizationPreviewRenderer } from "../rendering/CustomizationPreviewRenderer";
+import { t } from "../i18n";
 
 export class RoomStagingView {
   readonly element = document.createElement("section");
@@ -23,24 +24,27 @@ export class RoomStagingView {
     leave: () => void,
   ) {
     this.element.className = "staging-shell";
+    this.element.dataset.roomStaging = "true";
     const header = document.createElement("header");
     header.className = "staging-header";
     const heading = document.createElement("div");
     const roomLabel = document.createElement("span");
     roomLabel.className = "eyebrow";
-    roomLabel.textContent = `Private room · ${room.roomId}`;
+    roomLabel.textContent = t("Private room · {room}", { room: room.roomId });
     const title = document.createElement("h1");
-    title.textContent = "Ready room";
+    title.textContent = t("Ready room");
     const description = document.createElement("p");
-    description.textContent =
-      "Check your loadout, then enter the arena when you are ready.";
+    description.textContent = t(
+      "Check your loadout, then enter the arena when you are ready.",
+    );
     heading.append(roomLabel, title, description);
     header.append(heading);
-    const back = button("Leave room", leave);
+    const back = button(t("Leave room"), leave);
     back.className = "quiet-action";
     header.append(back);
     const previewHost = document.createElement("div");
     previewHost.className = "staging-preview";
+    previewHost.dataset.stagingPreview = "true";
     this.preview = new CustomizationPreviewRenderer(
       previewHost,
       loadout,
@@ -52,17 +56,25 @@ export class RoomStagingView {
     summary.className = "room-summary-card";
     const summaryLabel = document.createElement("span");
     summaryLabel.className = "workshop-section-label";
-    summaryLabel.textContent = "Room settings";
+    summaryLabel.textContent = t("Room settings");
     const summaryTitle = document.createElement("strong");
-    summaryTitle.textContent = `${room.state.mapSize}m arena`;
+    summaryTitle.textContent = t("{size}m arena", { size: room.state.mapSize });
     const summaryWeather = document.createElement("span");
-    summaryWeather.textContent = `${room.state.windPreset} wind · ${Math.round(room.state.turbulence * 100)}% sea · ${room.state.islands.length} islands`;
+    summaryWeather.textContent = t(
+      "{wind} wind · {sea}% sea · {islands} islands",
+      {
+        wind: displayPreset(room.state.windPreset),
+        sea: Math.round(room.state.turbulence * 100),
+        islands: room.state.islands.length,
+      },
+    );
     const summaryCaptain = document.createElement("span");
-    summaryCaptain.textContent = `Captain ${name}`;
+    summaryCaptain.textContent = t("Captain {name}", { name });
     summary.append(summaryLabel, summaryTitle, summaryWeather, summaryCaptain);
     this.players.className = "staging-players";
-    const ready = button("Enter Arena", enter);
+    const ready = button(t("Enter Arena"), enter);
     ready.className = "primary-action continue-action";
+    ready.dataset.control = "enter-arena";
     this.notice.className = "form-error staging-notice";
     const current = room.state.players.get(room.sessionId);
     if (
@@ -70,8 +82,9 @@ export class RoomStagingView {
       (current.hullColorId !== loadout.cosmeticProfile.hullColorId ||
         current.weaponFinishId !== loadout.cosmeticProfile.weaponFinishId)
     )
-      this.notice.textContent =
-        "The server adjusted one or more unavailable selections.";
+      this.notice.textContent = t(
+        "The server adjusted one or more unavailable selections.",
+      );
     panel.append(summary, this.players, this.notice, ready);
     this.element.append(header, previewHost, panel);
     this.renderPlayers(room);
@@ -87,8 +100,9 @@ export class RoomStagingView {
         NAVAL_SERVER_MESSAGE.LOADOUT_SANITIZED,
         (message: LoadoutSanitizedMessage) => {
           if (message.changed)
-            this.notice.textContent =
-              "The server adjusted one or more unavailable selections.";
+            this.notice.textContent = t(
+              "The server adjusted one or more unavailable selections.",
+            );
         },
       ),
     );
@@ -104,7 +118,12 @@ export class RoomStagingView {
     this.players.replaceChildren();
     const heading = document.createElement("span");
     heading.className = "workshop-section-label";
-    heading.textContent = `${room.state.players.size} captain${room.state.players.size === 1 ? "" : "s"} connected`;
+    heading.textContent = t(
+      room.state.players.size === 1
+        ? "{count} captain connected"
+        : "{count} captains connected",
+      { count: room.state.players.size },
+    );
     this.players.append(heading);
     for (const player of room.state.players.values()) {
       const row = document.createElement("div");
@@ -116,7 +135,7 @@ export class RoomStagingView {
       displayName.textContent = player.displayName;
       const status = document.createElement("small");
       status.textContent =
-        player.id === room.sessionId ? "You · ready" : "Connected";
+        player.id === room.sessionId ? t("You · ready") : t("Connected");
       row.append(swatch, displayName, status);
       this.players.append(row);
     }
@@ -129,4 +148,8 @@ function button(label: string, action: () => void) {
   element.textContent = label;
   element.onclick = action;
   return element;
+}
+
+function displayPreset(value: string) {
+  return t(value.replace(/^./, (letter) => letter.toUpperCase()));
 }

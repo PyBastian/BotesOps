@@ -169,7 +169,7 @@ export class BoatPrediction {
     snapshot: BoatSnapshot = this.rendered,
   ) {
     if (
-      !this.publicConfig?.features.sailing ||
+      !this.publicConfig?.sailing.enabled ||
       !this.boatDefinition?.sailing.supportsSail
     )
       return undefined;

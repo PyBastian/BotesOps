@@ -106,16 +106,6 @@ import type {
 export interface PublicGameConfig {
   gameVersion: string;
   protocolVersion: number;
-  features: {
-    customization: boolean;
-    sailing: boolean;
-    wind: boolean;
-    rowing: boolean;
-    darkFantasyUi: boolean;
-    sailCustomization: boolean;
-    advancedWaterVisuals: boolean;
-    spatialAudio: boolean;
-  };
   networking: {
     inputSendRateHz: number;
     aimSendRateHz: number;
@@ -219,7 +209,6 @@ export interface PublicGameConfig {
     masterVolume: number;
     effectsVolume: number;
     uiVolume: number;
-    spatialAudio: boolean;
     pitchVariation: number;
     volumeVariation: number;
     maximumSimultaneousSounds: number;
@@ -258,7 +247,6 @@ export interface PublicGameConfig {
     trailLifetime: number;
     explosionIntensity: number;
   };
-  ui: Record<string, unknown>;
   customization: {
     hullColors: PublicColorDefinition[];
     secondaryColors: PublicColorDefinition[];

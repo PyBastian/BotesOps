@@ -1,4 +1,5 @@
 import type { AssetProgress } from "../assets/AssetManager";
+import { t } from "../i18n";
 
 export class LoadingOverlay {
   readonly element = document.createElement("div");
@@ -11,9 +12,18 @@ export class LoadingOverlay {
     this.element.className = "loading-overlay";
     this.element.role = "status";
     this.element.setAttribute("aria-live", "polite");
-    this.element.innerHTML =
-      "<strong>Reading the captain’s charts</strong><span>Synchronizing the arena</span><span>Raising the mast</span><span>Preparing the cannon</span><span>Calling the wind</span>";
-    this.detail.textContent = "Loading essential vessel assets";
+    for (const label of [
+      "Reading the captain’s charts",
+      "Synchronizing the arena",
+      "Raising the mast",
+      "Preparing the cannon",
+      "Calling the wind",
+    ]) {
+      const item = document.createElement("span");
+      item.textContent = t(label);
+      this.element.append(item);
+    }
+    this.detail.textContent = t("Loading essential vessel assets");
     this.bar.max = 1;
     this.bar.value = 0;
     this.element.append(this.detail, this.bar);
@@ -22,12 +32,12 @@ export class LoadingOverlay {
   update(progress: AssetProgress) {
     this.bar.value = progress.total ? progress.loaded / progress.total : 0;
     this.detail.textContent = progress.failed
-      ? "One asset failed — using a safe visual fallback"
+      ? t("One asset failed — using a safe visual fallback")
       : performance.now() - this.startedAt > 15_000 && progress.pending
-        ? "The cursed waters are slow to answer — still loading"
+        ? t("The cursed waters are slow to answer — still loading")
         : progress.pending
-          ? "Loading essential vessel assets"
-          : "Entering the cursed waters";
+          ? t("Loading essential vessel assets")
+          : t("Entering the cursed waters");
   }
 
   finish() {

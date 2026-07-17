@@ -21,6 +21,8 @@ import {
 } from "../profile/PlayerProfile";
 import type { AppState } from "./AppState";
 import { loadPublicConfig } from "./publicConfig";
+import { MobileExperienceController } from "../platform/MobileExperienceController";
+import { t } from "../i18n";
 
 type RoomRequest = {
   action: "CREATE" | "JOIN";
@@ -40,9 +42,12 @@ export class App {
   private busy = false;
   private profile: LocalPlayerProfile = loadPlayerProfile();
   private publicConfig?: PublicGameConfig;
+  private readonly mobile: MobileExperienceController;
   private readonly roomLifecycle = new WeakSet<Room<WorldState>>();
 
-  constructor(private root: HTMLElement) {}
+  constructor(private root: HTMLElement) {
+    this.mobile = new MobileExperienceController(root);
+  }
 
   async start() {
     try {
@@ -57,7 +62,7 @@ export class App {
     const saved = this.reconnect.load();
     if (saved) {
       this.state = { type: "RECONNECTING", roomCode: saved.roomCode };
-      this.root.textContent = "Reconnecting…";
+      this.root.textContent = t("Reconnecting…");
       try {
         return this.enter(
           await this.connection.reconnect(saved.token),
@@ -93,6 +98,7 @@ export class App {
       this.publicConfig,
       this.profile,
       () => savePlayerProfile(this.profile),
+      this.mobile.mobile,
     );
     this.root.append(this.lobby.element);
     if (message) this.lobby.showError(message);
@@ -119,7 +125,7 @@ export class App {
         friendly(
           error instanceof Error
             ? error.message
-            : "Could not connect to the game server.",
+            : t("Could not connect to the game server."),
         ),
       );
     } finally {
@@ -159,6 +165,8 @@ export class App {
   private async enter(room: Room<WorldState>, name: string) {
     let session: GameSession | undefined;
     try {
+      if (this.mobile.mobile && this.profile.mobileControls.autoFullscreen)
+        this.mobile.requestImmersive();
       await waitForGameplayReadiness(room);
       this.staging?.dispose();
       this.root.replaceChildren();
@@ -177,6 +185,7 @@ export class App {
         leave: () => void this.leave(room),
         publicConfig: this.publicConfig,
         profile: this.profile,
+        mobileExperience: this.mobile,
         saveProfile: () => savePlayerProfile(this.profile),
         onError: (error) => this.showGameError(room, name, error),
       });
@@ -213,7 +222,7 @@ export class App {
         this.state.type === "ERROR"
       ) {
         this.reconnect.clear();
-        void this.showLobby("Connection closed.");
+        void this.showLobby(t("Connection closed."));
       }
     });
   }
@@ -228,9 +237,9 @@ export class App {
     this.staging = undefined;
     this.root.replaceChildren();
     this.root.className = "app-shell";
-    this.state = { type: "ERROR", message: "Gameplay renderer failed" };
+    this.state = { type: "ERROR", message: t("Gameplay renderer failed") };
     const view = new GameErrorView(
-      "The ship is ready, but the gameplay scene could not start.",
+      t("The ship is ready, but the gameplay scene could not start."),
       details,
       () => void this.enter(room, name),
       () => void this.leave(room),
@@ -253,9 +262,9 @@ export class App {
 function friendly(message: string) {
   const lower = message.toLowerCase();
   if (lower.includes("not found"))
-    return "Room not found. Check the six-character code.";
-  if (lower.includes("full")) return "That room is full.";
+    return t("Room not found. Check the six-character code.");
+  if (lower.includes("full")) return t("That room is full.");
   if (lower.includes("failed to fetch") || lower.includes("network"))
-    return "The game server is unavailable. Try again shortly.";
-  return message || "Could not connect. Please try again.";
+    return t("The game server is unavailable. Try again shortly.");
+  return message ? t(message) : t("Could not connect. Please try again.");
 }

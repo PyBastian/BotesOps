@@ -4,10 +4,12 @@ import { PlayerState } from "./PlayerState.js";
 import { ArraySchema, MapSchema as SchemaMap } from "@colyseus/schema";
 import {
   IslandState,
+  PowerupState,
   ProjectileState,
   TargetState,
   WindStateSchema,
 } from "./NavalState.js";
+import type { MatchState } from "../naval/roomSummary.js";
 export class WorldState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type("number") worldWidth = WORLD_WIDTH;
@@ -30,8 +32,15 @@ export class WorldState extends Schema {
   @type({ map: ProjectileState }) projectiles =
     new SchemaMap<ProjectileState>();
   @type({ map: TargetState }) targets = new SchemaMap<TargetState>();
+  @type({ map: PowerupState }) powerups = new SchemaMap<PowerupState>();
   @type("boolean") playerDamageEnabled = false;
   @type("boolean") boatCollisionEnabled = true;
   @type("boolean") environmentalTargetsEnabled = true;
   @type("boolean") automaticRespawnEnabled = true;
+  @type("string") matchState: MatchState = "WAITING";
+  @type("number") matchCountdownEndsAt = 0;
+  @type("number") matchEndsAt = 0;
+  @type("string") winnerId = "";
+  @type("number") matchRound = 0;
+  @type("number") rematchVotes = 0;
 }

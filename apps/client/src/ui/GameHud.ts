@@ -1,4 +1,6 @@
-import type { PlayerState, WorldState } from "@game/protocol";
+import type { PlayerState, PowerupKind, WorldState } from "@game/protocol";
+import { t } from "../i18n";
+import { PowerupTray } from "./PowerupTray";
 
 export class GameHud {
   readonly element = document.createElement("header");
@@ -16,9 +18,11 @@ export class GameHud {
   private sailSegments = new Map<string, HTMLElement>();
   private propulsion = document.createElement("small");
   private feedback = document.createElement("span");
+  private powerups = new PowerupTray();
   private previousSailState = "FURLED";
   private feedbackUntil = 0;
   private damageFlashUntil = 0;
+  private lastUpdate = -Infinity;
 
   constructor(name: string, code: string, leave: () => void) {
     this.element.className = "hud dark-fantasy-hud";
@@ -31,7 +35,7 @@ export class GameHud {
     room.textContent = code;
     room.className = "room-code";
     const title = document.createElement("span");
-    title.textContent = "TIDEFIRE · NAVAL ARENA";
+    title.textContent = t("TIDEFIRE · NAVAL ARENA");
     title.className = "hud-title";
     brand.append(title, identity, room);
 
@@ -47,12 +51,12 @@ export class GameHud {
     const sailing = document.createElement("div");
     sailing.className = "sail-control";
     const sailLabel = document.createElement("small");
-    sailLabel.textContent = "SAIL · Q / E";
+    sailLabel.textContent = t("SAIL · Q / E");
     const row = document.createElement("div");
     row.className = "sail-segments";
     for (const id of ["FURLED", "HALF", "FULL"]) {
       const segment = document.createElement("span");
-      segment.textContent = id;
+      segment.textContent = t(id);
       segment.dataset.state = id;
       this.sailSegments.set(id, segment);
       row.append(segment);
@@ -66,10 +70,10 @@ export class GameHud {
     telemetry.className = "hud-telemetry";
     this.propulsion.className = "propulsion-readout";
     const recovery = document.createElement("small");
-    recovery.textContent = "R · recover";
+    recovery.textContent = t("R · recover");
     recovery.className = "recovery-hint";
     this.playground.className = "playground-stats";
-    this.playground.textContent = "Targets 0 · Water 0 · Islands 0";
+    this.playground.textContent = t("Targets 0 · Water 0 · Islands 0");
     telemetry.append(
       this.stats,
       this.count,
@@ -81,9 +85,9 @@ export class GameHud {
     const weapon = document.createElement("div");
     weapon.className = "hud-weapon";
     const chargeLabel = document.createElement("small");
-    chargeLabel.textContent = "CANNON CHARGE";
+    chargeLabel.textContent = t("CANNON CHARGE");
     const healthLabel = document.createElement("small");
-    healthLabel.textContent = "HULL";
+    healthLabel.textContent = t("HULL");
     this.charge.max = 1;
     this.charge.className = "charge-meter";
     this.health.max = 100;
@@ -95,14 +99,14 @@ export class GameHud {
     const copy = button("Copy invite", () => {
       void navigator.clipboard
         .writeText(`${location.origin}/?room=${code}`)
-        .then(() => (this.status.textContent = "✓ Invite copied"))
-        .catch(() => (this.status.textContent = "Copy failed"));
+        .then(() => (this.status.textContent = t("✓ Invite copied")))
+        .catch(() => (this.status.textContent = t("Copy failed")));
     });
     const quit = button("Leave", leave);
     quit.className = "danger";
-    this.status.textContent = "● Connected";
+    this.status.textContent = t("● Connected");
     this.status.className = "connected";
-    this.lock.textContent = "Click sea to aim";
+    this.lock.textContent = t("Click sea to aim");
     this.playground.classList.toggle("hidden", !import.meta.env.DEV);
     const topLeft = region("hud-top-left", brand, copy, this.status, quit);
     const topCenter = region("hud-top-center", instrument);
@@ -114,6 +118,7 @@ export class GameHud {
       bottomLeft,
       bottomCenter,
       this.feedback,
+      this.powerups.element,
     );
   }
 
@@ -126,18 +131,25 @@ export class GameHud {
     border: boolean,
     state: WorldState,
   ) {
+    const now = performance.now();
+    if (now - this.lastUpdate < 1000 / 30) return;
+    this.lastUpdate = now;
     const sail = p.sailState || "FURLED";
     const target = p.targetSailState || sail;
-    this.stats.textContent = `${p.linearSpeed.toFixed(1)} m/s · ${p.ammoId} · K ${p.kills} / D ${p.deaths} · Sea ${Math.round(turbulence * 100)}%${border ? " · ⚠ BORDER" : ""}`;
+    this.stats.textContent = `${p.linearSpeed.toFixed(1)} m/s · ${t(p.ammoId)} · K ${p.kills} / D ${p.deaths} · ${t("Sea")} ${Math.round(turbulence * 100)}%${border ? ` · ⚠ ${t("BORDER")}` : ""}`;
     this.health.value = p.health;
+    const healthRatio = p.health / Math.max(1, p.maxHealth);
+    this.health.classList.toggle("health-warning", healthRatio <= 0.55);
+    this.health.classList.toggle("health-critical", healthRatio <= 0.28);
     this.charge.value = charge;
-    this.sailState.textContent = sail === target ? sail : `${sail} → ${target}`;
+    this.sailState.textContent =
+      sail === target ? t(sail) : `${t(sail)} → ${t(target)}`;
     this.sailDeployment.value = p.sailDeployment;
     this.sailSegments.forEach((segment, id) => {
       segment.classList.toggle("active", id === sail);
       segment.classList.toggle("target", id === target && id !== sail);
     });
-    this.propulsion.textContent = `ROW ${Math.abs(p.rowingForce).toFixed(1)} · SAIL ${Math.abs(p.sailingForce).toFixed(1)} · DRIFT ${Math.abs(p.crosswindForce).toFixed(1)}`;
+    this.propulsion.textContent = `${t("ROW")} ${Math.abs(p.rowingForce).toFixed(1)} · ${t("SAIL")} ${Math.abs(p.sailingForce).toFixed(1)} · ${t("DRIFT")} ${Math.abs(p.crosswindForce).toFixed(1)}`;
     const windAngle =
       Math.atan2(state.wind.directionX, state.wind.directionZ) - p.rotationY;
     this.wind.style.transform = `rotate(${windAngle}rad)`;
@@ -148,43 +160,49 @@ export class GameHud {
         : alignment < -0.65
           ? "HEADWIND"
           : "CROSSWIND";
-    this.windDetails.textContent = `${angleLabel} · ${state.wind.speed.toFixed(1)} m/s · gust ×${state.wind.gustMultiplier.toFixed(2)} · ${Math.round((Math.max(0, p.sailingForce) / 7) * 100)}% drive`;
-    this.lock.textContent = `${aimState}${reloading ? " · RELOADING" : ""} · Cannon ${Math.round((p.cannonPitch * 180) / Math.PI)}° · hold click to charge`;
+    this.wind.dataset.windState = angleLabel;
+    this.windDetails.dataset.windState = angleLabel;
+    this.windDetails.textContent = `${t(angleLabel)} · ${state.wind.speed.toFixed(1)} m/s · ${t("gust")} ×${state.wind.gustMultiplier.toFixed(2)} · ${Math.round((Math.max(0, p.sailingForce) / 7) * 100)}% ${t("drive")}`;
+    this.lock.textContent = `${t(aimState)}${reloading ? ` · ${t("RELOADING")}` : ""} · ${t("Cannon")} ${Math.round((p.cannonPitch * 180) / Math.PI)}° · ${t("hold click to charge")}`;
     if (sail !== this.previousSailState) {
       this.feedback.textContent =
         sail === "FURLED"
-          ? "Sail furled"
+          ? t("Sail furled")
           : sail === "HALF"
-            ? "Half sail"
-            : "Full sail";
-      this.feedbackUntil = performance.now() + 1600;
+            ? t("Half sail")
+            : t("Full sail");
+      this.feedbackUntil = now + 1600;
       this.previousSailState = sail;
     }
-    this.feedback.classList.toggle(
-      "visible",
-      performance.now() < this.feedbackUntil,
-    );
-    this.health.classList.toggle(
-      "damage-flash",
-      performance.now() < this.damageFlashUntil,
-    );
+    this.feedback.classList.toggle("visible", now < this.feedbackUntil);
+    this.powerups.update(now);
+    this.health.classList.toggle("damage-flash", now < this.damageFlashUntil);
   }
 
   setCount(n: number) {
-    this.count.textContent = `${n} captain${n === 1 ? "" : "s"}`;
+    this.count.textContent = t(
+      n === 1 ? "{count} captain" : "{count} captains",
+      { count: n },
+    );
   }
   setPlaygroundStats(targets: number, water: number, islands: number) {
-    this.playground.textContent = `Targets ${targets} · Water ${water} · Islands ${islands}`;
+    this.playground.textContent = t(
+      "Targets {targets} · Water {water} · Islands {islands}",
+      { targets, water, islands },
+    );
   }
   flashDamage(durationMs = 260) {
     this.damageFlashUntil = performance.now() + durationMs;
+  }
+  showPowerup(kind: PowerupKind, durationSeconds: number) {
+    this.powerups.show(kind, durationSeconds);
   }
 }
 
 function button(label: string, action: () => void) {
   const b = document.createElement("button");
   b.type = "button";
-  b.textContent = label;
+  b.textContent = t(label);
   b.onclick = action;
   return b;
 }

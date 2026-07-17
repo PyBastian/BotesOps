@@ -16,6 +16,7 @@ export const NAVAL_CLIENT_MESSAGE = {
   SELECT_AMMO: "naval:select-ammo",
   RECOVER_BOAT: "naval:recover-boat",
   SET_SAIL_STATE: "naval:set-sail-state",
+  REQUEST_REMATCH: "naval:request-rematch",
 } as const;
 export const NAVAL_SERVER_MESSAGE = {
   LOADOUT_SANITIZED: "naval:loadout-sanitized",
@@ -29,4 +30,5 @@ export const NAVAL_SERVER_MESSAGE = {
   BOAT_DESTROYED: "naval:boat-destroyed",
   BOAT_RESPAWNED: "naval:boat-respawned",
   TARGET_HIT: "naval:target-hit",
+  POWERUP_COLLECTED: "naval:powerup-collected",
 } as const;

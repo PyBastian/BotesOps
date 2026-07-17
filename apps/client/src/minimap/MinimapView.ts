@@ -8,6 +8,7 @@ import {
   projectBoundary,
   projectWorldToMinimap,
 } from "./MinimapProjection";
+import { t } from "../i18n";
 
 interface RenderedBoat {
   x: number;
@@ -36,6 +37,9 @@ export class MinimapView {
   private size = 240;
   private lastDraw = 0;
   private expanded = false;
+  private mobile = false;
+  private expandedChanged?: (expanded: boolean) => void;
+  private readonly canvasClicked = () => this.toggleExpanded();
 
   constructor(
     private readonly state: WorldState,
@@ -44,12 +48,15 @@ export class MinimapView {
     private readonly changed: () => void,
   ) {
     this.element.className = "minimap";
-    this.element.setAttribute("aria-label", "Tactical minimap");
+    this.element.dataset.minimap = "true";
+    this.element.setAttribute("aria-label", t("Tactical minimap"));
     this.canvas.className = "minimap-canvas";
     this.canvas.setAttribute("role", "img");
     this.canvas.setAttribute(
       "aria-label",
-      "Tactical chart showing boats, islands, targets, wind, cannon arc, and arena boundary",
+      t(
+        "Tactical chart showing boats, islands, targets, wind, cannon arc, and arena boundary",
+      ),
     );
     for (const island of state.islands) {
       const path = new Path2D();
@@ -64,15 +71,15 @@ export class MinimapView {
     const controls = document.createElement("div");
     controls.className = "minimap-controls";
     controls.append(
-      control("−", "Zoom out", () => this.zoom(-0.2)),
-      control("+", "Zoom in", () => this.zoom(0.2)),
-      control("N/↑", "Toggle north-up or heading-up", () => {
+      control("−", t("Zoom out"), () => this.zoom(-0.2)),
+      control("+", t("Zoom in"), () => this.zoom(0.2)),
+      control("N/↑", t("Toggle north-up or heading-up"), () => {
         this.settings.orientation =
           this.settings.orientation === "NORTH_UP" ? "HEADING_UP" : "NORTH_UP";
         this.changed();
         this.lastDraw = 0;
       }),
-      control("◎", "Toggle player-centered or full-arena chart", () => {
+      control("◎", t("Toggle player-centered or full-arena chart"), () => {
         this.settings.mode =
           this.settings.mode === "PLAYER_CENTERED"
             ? "FULL_ARENA"
@@ -80,14 +87,19 @@ export class MinimapView {
         this.changed();
         this.lastDraw = 0;
       }),
-      control("⛶", "Expand tactical chart", () => {
-        this.expanded = !this.expanded;
-        this.element.classList.toggle("expanded", this.expanded);
-        this.resize();
+      control("⛶", t("Expand tactical chart"), () => {
+        this.toggleExpanded(true);
       }),
     );
     this.element.append(this.canvas, controls);
+    this.canvas.addEventListener("click", this.canvasClicked);
     this.resizeObserver.observe(this.element);
+  }
+
+  setMobileMode(value: boolean, expandedChanged?: (expanded: boolean) => void) {
+    this.mobile = value;
+    this.expandedChanged = expandedChanged;
+    this.element.dataset.mobile = String(value);
   }
 
   update(frame: MinimapFrame, now = performance.now()) {
@@ -97,9 +109,18 @@ export class MinimapView {
   }
 
   dispose() {
+    this.canvas.removeEventListener("click", this.canvasClicked);
     this.resizeObserver.disconnect();
     this.element.remove();
   }
+
+  private toggleExpanded = (allowDesktop = false) => {
+    if (!allowDesktop && !this.mobile) return;
+    this.expanded = !this.expanded;
+    this.element.classList.toggle("expanded", this.expanded);
+    this.resize();
+    this.expandedChanged?.(this.expanded);
+  };
 
   private zoom(delta: number) {
     this.settings.zoom = Math.max(
@@ -362,7 +383,7 @@ export class MinimapView {
     context.font = "600 9px ui-monospace, monospace";
     context.textAlign = "center";
     context.fillText(
-      `${this.settings.mode === "FULL_ARENA" ? "ARENA" : this.settings.orientation === "NORTH_UP" ? "NORTH" : "HEADING"} · ${this.settings.zoom.toFixed(1)}×`,
+      `${t(this.settings.mode === "FULL_ARENA" ? "ARENA" : this.settings.orientation === "NORTH_UP" ? "NORTH" : "HEADING")} · ${this.settings.zoom.toFixed(1)}×`,
       center,
       this.size - 32,
     );

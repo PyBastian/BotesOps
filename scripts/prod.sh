@@ -20,7 +20,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "=== Building client ==="
-pnpm --filter @game/client build
+pnpm --filter @game/client... build
 
 TMPFILE=$(mktemp)
 

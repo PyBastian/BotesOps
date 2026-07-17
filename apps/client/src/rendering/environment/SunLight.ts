@@ -3,7 +3,7 @@ import { Color, DirectionalLight, Vector3 } from "three";
 export function calculateSunDirection(elevationDegrees: number) {
   const elevation =
     (Math.max(-5, Math.min(89, elevationDegrees)) * Math.PI) / 180;
-  const azimuth = -0.86;
+  const azimuth = 0;
   return new Vector3(
     Math.cos(elevation) * Math.sin(azimuth),
     Math.sin(elevation),
@@ -17,7 +17,7 @@ export function createSunLight(
   turbulence: number,
   mapSize: number,
 ) {
-  const sun = new DirectionalLight(color, 2.05 * (1 - turbulence * 0.3));
+  const sun = new DirectionalLight(color, 2.3 * (1 - turbulence * 0.24));
   sun.position.copy(direction).multiplyScalar(180);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);

@@ -10,6 +10,14 @@ import {
 } from "../src/index";
 
 describe("menu ocean preview helpers", () => {
+  it("creates deterministic but distinct wave fields from each room seed", () => {
+    const first = createOceanConfig(41, 0.45);
+    expect(createOceanConfig(41, 0.45)).toEqual(first);
+    expect(createOceanConfig(42, 0.45).components).not.toEqual(
+      first.components,
+    );
+  });
+
   it("keeps the shared hull sample points symmetric", () => {
     const points = BOATS.BALANCED_SKIF.handling.buoyancy.samplePoints;
     expect(points.reduce((sum, point) => sum + point.x, 0)).toBe(0);

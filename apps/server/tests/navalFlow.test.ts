@@ -4,6 +4,8 @@ import {
   createOceanConfig,
   NAVAL_SERVER_MESSAGE,
   PlayerState,
+  PowerupState,
+  ProjectileState,
   WorldState,
   type ConnectionOptions,
 } from "@game/protocol";
@@ -35,6 +37,8 @@ function createRuntime(): NavalRuntime {
     projectileCounter: 0,
     sailSequences: new Map(),
     sailCooldownUntil: new Map(),
+    activePowerups: new Map(),
+    powerupRespawns: new Map(),
   };
 }
 
@@ -164,6 +168,106 @@ describe("authoritative naval flow", () => {
       NAVAL_SERVER_MESSAGE.SHOT_REJECTED,
       expect.objectContaining({ clientShotSequence: 7 }),
     );
+  });
+
+  it("damages another boat when a projectile hits", () => {
+    const room = createRoomHarness();
+    const shooter = createBoat("shooter");
+    const target = createBoat("target");
+    target.x = 10;
+    room.state.playerDamageEnabled =
+      room.roomConfig.playground.player_damage_enabled;
+    expect(room.state.playerDamageEnabled).toBe(true);
+    room.state.players.set(shooter.id, shooter);
+    room.state.players.set(target.id, target);
+    const projectile = new ProjectileState();
+    Object.assign(projectile, {
+      id: "projectile",
+      ownerSessionId: shooter.id,
+      definitionId: gameConfig.ammunition.default_ammunition_id,
+      x: target.x,
+      y: 4,
+      z: target.z,
+      expiresAtTick: 100,
+    });
+    room.state.projectiles.set(projectile.id, projectile);
+
+    simulateNaval(room, room.state, room.navalRuntime, 1000 / 30);
+
+    expect(target.health).toBeLessThan(target.maxHealth);
+    expect(room.broadcast).toHaveBeenCalledWith(
+      NAVAL_SERVER_MESSAGE.BOAT_DAMAGED,
+      expect.objectContaining({ boatId: target.id }),
+    );
+  });
+
+  it("collects a powerup and applies its authoritative effect", () => {
+    const room = createRoomHarness();
+    const boat = createBoat("captain");
+    boat.health = 50;
+    room.state.players.set(boat.id, boat);
+    const powerup = new PowerupState();
+    Object.assign(powerup, {
+      id: "powerup-health",
+      kind: "HEALTH",
+      x: boat.x,
+      z: boat.z,
+    });
+    room.state.powerups.set(powerup.id, powerup);
+
+    simulateNaval(room, room.state, room.navalRuntime, 1000 / 30);
+
+    expect(boat.health).toBe(85);
+    expect(room.state.powerups.has(powerup.id)).toBe(false);
+    expect(room.broadcast).toHaveBeenCalledWith(
+      NAVAL_SERVER_MESSAGE.POWERUP_COLLECTED,
+      expect.objectContaining({ playerId: boat.id, powerupId: "HEALTH" }),
+    );
+  });
+
+  it("shortens reload time while rapid fire is active", () => {
+    const room = createRoomHarness();
+    const boat = createBoat("captain");
+    room.state.players.set(boat.id, boat);
+    room.navalRuntime.activePowerups.set(boat.id, new Map([["FIRE_RATE", 10]]));
+    room.navalRuntime.triggerStarted.set(boat.id, { time: 0, sequence: 1 });
+
+    expect(fireProjectile(room, boat.id, 1)).toBe(true);
+    expect(room.navalRuntime.reloadUntil.get(boat.id)).toBeCloseTo(0.625);
+  });
+
+  it("runs a match countdown, publishes a winner, and resets on rematch", () => {
+    const room = new WorldRoom();
+    const winner = createBoat("winner");
+    const rival = createBoat("rival");
+    room.state.players.set(winner.id, winner);
+    room.state.players.set(rival.id, rival);
+
+    room.advanceMatch();
+    expect(room.state.matchState).toBe("COUNTDOWN");
+    expect(room.state.matchRound).toBe(1);
+
+    room.state.simulationTime = room.state.matchCountdownEndsAt;
+    room.advanceMatch();
+    expect(room.state.matchState).toBe("PLAYING");
+
+    winner.kills = 5;
+    room.advanceMatch();
+    expect(room.state).toMatchObject({
+      matchState: "ENDING",
+      winnerId: winner.id,
+      rematchVotes: 0,
+    });
+
+    room.requestRematch(winner.id);
+    expect(room.state.rematchVotes).toBe(1);
+    room.requestRematch(rival.id);
+    expect(room.state).toMatchObject({
+      matchState: "COUNTDOWN",
+      matchRound: 2,
+      rematchVotes: 0,
+    });
+    expect(winner.kills).toBe(0);
   });
 
   it("advances input and automatically respawns a defeated boat", () => {

@@ -43,10 +43,16 @@ export function generateIslands(
       shapeSeed: Math.floor(random() * 1e9),
       vegetationSeed: Math.floor(random() * 1e9),
     });
-    const vertices = 8 + Math.floor(random() * 4);
+    const vertices = 14 + Math.floor(random() * 7),
+      broadPhase = random() * Math.PI * 2,
+      detailPhase = random() * Math.PI * 2;
     for (let j = 0; j < vertices; j++) {
       const a = (j / vertices) * Math.PI * 2,
-        vr = r * (0.78 + random() * 0.3),
+        variation =
+          Math.sin(a * 2 + broadPhase) * 0.08 +
+          Math.sin(a * 5 + detailPhase) * 0.045 +
+          (random() - 0.5) * 0.055,
+        vr = r * (0.96 + variation),
         v = new IslandVertex();
       v.x = x + Math.cos(a) * vr;
       v.z = z + Math.sin(a) * vr;

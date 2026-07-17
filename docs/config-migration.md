@@ -14,7 +14,7 @@ The former authoritative tuning values were moved into `config/default.yaml` and
 | `apps/client/src/rendering/WorldRenderer.ts` pixel ratio/quality defaults             | public `rendering.quality_presets`                           | client-only visuals                       | current session                                        |
 | `apps/client/src/game/GameSession.ts` input/aim rates                                 | public `networking` config                                   | client/shared                             | current session; server remains authoritative          |
 | New arcade wind/sailing/rowing tuning                                                 | `wind`, `sailing`, `rowing`, and each boat's `sailing` block | server/shared gameplay                    | new rooms; client uses public snapshot                 |
-| New sail workshop choices                                                             | `customization.sail` and `feature_flags.sail_customization`  | client presentation + server sanitization | current session; existing profiles migrate to defaults |
+| New sail workshop choices                                                             | `customization.sail`                                         | client presentation + server sanitization | current session; existing profiles migrate to defaults |
 
 Intentional constants remain for implementation details such as `Math.PI`, shader loop bounds, effect interpolation, and fixed geometry/math safety caps. They are not balance knobs and are not duplicated authoritative configuration. The protocol schema retains bootstrap defaults so a state object can be constructed before the server assigns its immutable room snapshot; the server assignment is authoritative.
 

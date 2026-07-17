@@ -1,35 +1,76 @@
 # Tidefire
 
-A server-authoritative naval PvP vertical slice. Captains create configurable private arenas, navigate deterministic Gerstner seas, aim and charge a cannon, damage enemy skiffs, sink, score, and respawn.
+### Command the wind. Charge the cannon. Survive the cursed sea.
+
+<p align="center">
+  <img src="docs/visual-audit/gameplay-two-player-final.png" alt="Two captains meeting in a stormy Tidefire arena" width="100%" />
+</p>
+
+Tidefire is a server-authoritative multiplayer naval arena built with TypeScript, Three.js, Colyseus, and a deterministic simulation core. Captains create private rooms, customize their skiff, read the wind, fight across procedural seas, sink, score, and respawn.
+
+The repository is intentionally production-shaped: the server owns the truth, the client predicts only its local boat, and every browser, network, render, audio, and UI resource has an explicit lifecycle.
+
+## The experience
+
+| Private arenas                                                                   | Captain's workshop                                                                                  |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| <img src="docs/visual-audit/lobby-1440.png" alt="Tidefire lobby" width="100%" /> | <img src="docs/visual-audit/customization/default.png" alt="Tidefire boat workshop" width="100%" /> |
+| Create a room with sea, wind, map, and island settings.                          | Tune the boat, weapon, ammunition, colors, sail, emblem, and finish.                                |
+
+| Ready room                                                                                 | Mobile command deck                                                                                               |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/visual-audit/rooms/staging.png" alt="Tidefire room staging" width="100%" /> | <img src="docs/visual-audit/mobile/gameplay-844x390.png" alt="Tidefire mobile landscape gameplay" width="100%" /> |
+| Inspect the loadout and crew before entering the arena.                                    | Landscape-first touch controls keep the center lane clear for combat.                                             |
+
+<details>
+<summary>Portrait devices are handled, too</summary>
+
+<p align="center">
+  <img src="docs/visual-audit/mobile/portrait-390x844.png" alt="Tidefire portrait rotation prompt" width="360" />
+</p>
+
+</details>
+
+## What makes it interesting
+
+- **Authority without losing responsiveness.** The server advances movement, sailing, buoyancy, wind, projectiles, collision, damage, score, sinking, and respawn at 30 Hz. The client predicts only the local boat between authoritative updates.
+- **A readable tactical layer.** The minimap renders synchronized captains, projectiles, islands, targets, wind, arena boundaries, aim direction, and the configured cannon arc. It supports heading-up, north-up, player-centered, full-arena, zoom, and expanded modes.
+- **A complete presentation pass.** The lobby, staged room, workshop, combat HUD, audio feedback, reduced-motion mode, high-contrast settings, and mobile command deck are all part of the same application flow.
+- **Deterministic foundations.** `packages/protocol` owns schemas, validation, naval definitions, ocean sampling, message contracts, and pure simulation code without DOM, Node, or Three.js dependencies.
+- **Failure-aware startup.** Gameplay initialization is transactional, required assets have procedural fallbacks, optional decoration can fail without blocking entry, and connection loss is a visible state rather than a silent black screen.
 
 ## Architecture
 
 ```text
-Keyboard / Pointer
-        │
-        ▼
-   BoatInputManager
-        │
-        ├──────────────► Local Prediction
-        │                       │
-        ▼                       ▼
- NetworkClient             Three.js Renderer
-        │                       ▲
-        ▼                       │
- Colyseus Room ─────► Authoritative State
-        │
-        ▼
- Server Simulation
+Browser input
+  └─ BoatInputManager
+       ├─ Local prediction ───────────────┐
+       └─ Validated Colyseus messages      │
+                                           ▼
+                                    Authoritative room
+                                           │
+                                           ▼
+                                    Server simulation
+                                           │
+                                           ▼
+                                    Synchronized state
+                                           │
+                                           ▼
+                              Three.js renderer + HUD + minimap
 ```
 
-`packages/protocol` is DOM-, Node-, and Three.js-free. It owns schemas, naval definitions, deterministic ocean sampling, message contracts, validation, and pure boat/projectile simulation. The server alone advances boats, buoyancy, cannon charge, projectiles, collision, health, kills, sinking and respawn at 30 Hz. The client predicts only its boat controls and renders synchronized combat state.
+| Package             | Responsibility                                                                   |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `apps/client`       | Lobby, staging, workshop, input, prediction, renderer, HUD, minimap, mobile UI   |
+| `apps/server`       | Colyseus rooms, room lifecycle, input queues, naval simulation, reconnection     |
+| `packages/protocol` | Shared schemas, validation, definitions, deterministic ocean and boat simulation |
+| `packages/config`   | Typed YAML configuration and browser-safe public projection                      |
 
-Room IDs are visible codes generated with cryptographic randomness from an unambiguous alphabet and reserved through Colyseus Presence. Rooms hold only temporary in-memory state. Colyseus 0.17 keeps a dropped player's session for 25 seconds; the browser stores only its reconnection token, code, name, and expiry in `sessionStorage`. Intentional leave clears it.
+The full extension rules live in [`docs/architecture.md`](docs/architecture.md).
 
-## Requirements and setup
+## Run it locally
 
-- Node.js 22+
-- pnpm 10+
+Requirements: Node.js 22+ and pnpm 10+.
 
 ```bash
 corepack enable
@@ -38,36 +79,63 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:5173`, enter a name, and create a room. Copy the invite link into a second tab, enter another name, and join. The development Playground is at `http://localhost:2567/playground`.
+Open [http://localhost:5173](http://localhost:5173), enter a captain name, and create an arena. Open the invite link in a second tab to join the same room. The Colyseus development playground is available at [http://localhost:2567/playground](http://localhost:2567/playground).
 
-Commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm test:browser`, `pnpm lint`, `pnpm typecheck`, `pnpm format`, `pnpm format:check`, `pnpm assets:verify`, and `pnpm config:validate`.
+For phone testing on a LAN, point `VITE_GAME_SERVER_URL` at the host's LAN address and allow ports `5173` and `2567` through the firewall.
 
-## Presentation systems
+## Controls
 
-The Tidefire client includes a reduced-motion-aware procedural menu scene, server-backed arena presets, a 3D captain's workshop, staged room entry, and a region-based combat HUD. A throttled circular canvas chart renders only state already known to the client: predicted local position, synchronized captains and projectiles, islands, targets, wind, arena boundary, aim direction, and the configured cannon arc. The chart supports heading-up, north-up, player-centered, full-arena, zoom, and expanded modes.
+| Desktop                          | Mobile landscape                                            |
+| -------------------------------- | ----------------------------------------------------------- |
+| `W` / `S` — throttle and reverse | Left stick — sail and steer                                 |
+| `A` / `D` or arrows — steer      | Right control — aim, hold to charge, release to fire        |
+| `Q` / `E` — lower or raise sails | `Sail −` / `Sail +` — change sail state                     |
+| Primary click — charge and fire  | `Std` / `Blast` — choose ammunition                         |
+| Secondary click — precision zoom | `Precision`, `Zoom`, and `Recover` actions                  |
+| Wheel — camera distance          | In-game menu — scale, opacity, sensitivity, haptics, layout |
 
-Visual and audio preferences are stored in a versioned, validated local profile. Invalid or older saved settings migrate to safe defaults. Asset URLs and provenance are centralized in a typed catalog with state-specific bundles; required vessel assets retain procedural fallbacks and optional island decoration may fail without blocking arena entry.
+Tidefire requests fullscreen landscape mode after arena entry when the browser allows it. Portrait play is blocked with a clear rotation prompt instead of presenting unusable controls.
 
-## Environment
+## Verification
 
-The client reads `VITE_GAME_SERVER_URL` and `VITE_ENABLE_DEBUG_PANEL`. The server reads `PORT`, `NODE_ENV`, and comma-separated `ALLOWED_ORIGINS`. For HTTPS deployment, set the public server URL to `https://...`; the SDK selects secure WebSockets behind the reverse proxy.
+```bash
+pnpm test                 # unit and simulation tests
+pnpm test:browser         # desktop + mobile Playwright smoke flows
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm assets:verify
+pnpm config:validate
+pnpm build
+```
 
-## LAN testing
+The browser suite covers room creation, staging, first-frame readiness, resize, leave/re-entry, mobile viewport emulation, portrait blocking, touch-control selectors, menu settings, minimap expansion, and screenshot capture. Generated visual evidence is kept under `output/playwright/`; the curated gallery above is tracked under [`docs/visual-audit`](docs/visual-audit/).
 
-Run `pnpm dev`, find the computer's LAN address (`hostname -I` on Linux), and open `http://YOUR_LAN_IP:5173` on the phone. Set `VITE_GAME_SERVER_URL=http://YOUR_LAN_IP:2567` and include `http://YOUR_LAN_IP:5173` in `ALLOWED_ORIGINS`, then restart development servers. Allow TCP ports 5173 and 2567 through the host firewall.
+## Production shape
 
-## Verification and production
+```bash
+pnpm prod:update
+```
 
-Use two tabs to check create/join, simultaneous visibility, navigation, firing, damage, leave/rejoin, and refresh reconnection. Production assets and server output are produced by `pnpm build`. `docker compose up --build` serves the client at port 8080; its Nginx layer proxies `/api` and `/colyseus` traffic to the private server network, so the browser works from one origin without intercepting static assets.
+The update command validates the Compose file, rebuilds the server and client
+images, recreates changed services, removes stale services, and waits for both
+health checks. Add `pnpm prod:update -- --check` to run config validation,
+lint, and tests before the rebuild. The client is served at
+[http://localhost:8080](http://localhost:8080). Nginx proxies `/api` and
+`/colyseus` to the private server network so the browser uses one origin.
 
-Controls: W/S throttle and reverse; A/D or arrows steer; Q/E change sail state; the visible mouse cursor aims independently; hold/release primary click charges/fires; hold secondary click for precision zoom; 1 selects standard ammunition; 2 selects explosive ammunition; wheel adjusts camera distance. The tactical chart controls change zoom, orientation, centering, and expanded view.
+The current deployment intentionally uses one Colyseus process and ephemeral in-memory rooms. Scaling to multiple processes or hosts requires shared Presence/matchmaking such as Redis. Authentication, persistent progression, and public matchmaking remain outside this vertical slice.
 
-This first deployment deliberately supports one Colyseus process, in-memory ephemeral rooms, and no persistence. Multiple processes or hosts require shared Presence/matchmaking such as Redis. Clients are untrusted: the server validates names, protocol version, payload shape, finite coordinates, sequences, queue bounds, world bounds, message rate, room capacity, and ping cooldown. Every session-owned listener, frame, timer, network callback, mesh, material, and canvas has an explicit teardown path.
+## Repository guide
 
-For the gameplay startup flow and black-screen troubleshooting, see [`docs/architecture.md`](docs/architecture.md) and [`docs/debugging.md`](docs/debugging.md).
+- [`docs/architecture.md`](docs/architecture.md) — lifecycle, boundaries, and extension points
+- [`docs/debugging.md`](docs/debugging.md) — gameplay startup and black-screen troubleshooting
+- [`docs/configuration.md`](docs/configuration.md) — configuration reference
+- [`docs/tuning.md`](docs/tuning.md) — brief value and asset tuning reference
+- [`docs/config-migration.md`](docs/config-migration.md) — configuration migration notes
+- [`THIRD_PARTY_ASSETS.md`](THIRD_PARTY_ASSETS.md) — CC0 asset provenance and runtime policy
+- [`docs/visual-audit`](docs/visual-audit) — curated UI and rendering evidence
 
-## Current limitations and roadmap
+## License and assets
 
-There are no mobile controls, persistent progression, public matchmaking, server-owned match timer/results flow, multiplayer pings, or horizontal scaling. The first deployment supports one process and ephemeral rooms. Recommended next milestone: an authoritative countdown, score limit, results screen, and rematch flow.
-
-Roadmap: (1) static obstacles and collision, (2) map loading, (3) interactable objects, (4) character animation, (5) real gameplay loop, (6) match lifecycle, (7) authentication, (8) persistent player data, (9) Redis-backed scaling, and (10) full 3D assets and environment.
+Project presentation code is local to this repository. Runtime third-party assets come from Kenney packs published under CC0; provenance and local license records are documented in [`THIRD_PARTY_ASSETS.md`](THIRD_PARTY_ASSETS.md). No runtime asset is hotlinked from an external host.

@@ -23,6 +23,7 @@
     "config:validate": "pnpm --filter @game/config build && node scripts/config.mjs validate",
     "config:print": "pnpm --filter @game/config build && node scripts/config.mjs print",
     "config:public": "pnpm --filter @game/config build && node scripts/config.mjs public",
+    "prod:update": "bash scripts/update-prod.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "assets:fetch": "node scripts/assets.mjs fetch",
