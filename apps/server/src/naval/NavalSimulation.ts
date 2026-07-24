@@ -7,7 +7,7 @@ import {
   sampleOceanSurface,
   simulateBoat,
   splashDamage,
-  circleHitsBoat,
+  projectileHitsBoat,
   calculateWeaponAimTarget,
   stepWeaponAim,
   type BoatInputMessage,
@@ -55,6 +55,9 @@ export interface NavalRuntime {
     { kind: PowerupKind; x: number; z: number; respawnAt: number }
   >;
 }
+
+export const OVERCHARGE_GRACE_SECONDS = 0.75;
+
 function createRoomOcean(room: WorldRoom) {
   return room.oceanConfig;
 }
@@ -95,6 +98,7 @@ export function simulateNaval(
     room.advanceMatch();
     if (state.matchState !== "PLAYING") return;
   }
+  expireOverchargedWeapons(room, state, runtime);
   Object.assign(
     state.wind,
     calculateWindState(room.windDefinition, state.simulationTime),
@@ -246,11 +250,17 @@ export function simulateNaval(
         (boatId === p.ownerSessionId && state.serverTick - p.spawnedAtTick < 8)
       )
         continue;
+      const definition = boatDefinition(room, boat);
       if (
-        circleHitsBoat(
+        projectileHitsBoat(
           p.x,
+          p.y,
           p.z,
-          { ...boat, ...boatDefinition(room, boat) },
+          {
+            ...boat,
+            ...definition,
+            mastHeight: definition.sailing.mastHeight,
+          },
           def.radius,
         )
       ) {
@@ -260,6 +270,39 @@ export function simulateNaval(
         break;
       }
     }
+  }
+}
+
+function expireOverchargedWeapons(
+  room: WorldRoom,
+  state: WorldState,
+  runtime: NavalRuntime,
+) {
+  for (const [clientId, started] of runtime.triggerStarted) {
+    const boat = state.players.get(clientId);
+    if (!boat?.alive) {
+      runtime.triggerStarted.delete(clientId);
+      continue;
+    }
+    const weapon = weaponDefinition(room, boat);
+    if (
+      state.simulationTime <
+      started.time + weapon.maximumChargeSeconds + OVERCHARGE_GRACE_SECONDS
+    )
+      continue;
+    runtime.triggerStarted.delete(clientId);
+    runtime.reloadUntil.set(
+      clientId,
+      Math.max(
+        runtime.reloadUntil.get(clientId) ?? 0,
+        state.simulationTime + weapon.fireCooldownSeconds,
+      ),
+    );
+    room.clients.getById(clientId)?.send(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, {
+      clientShotSequence: started.sequence,
+      reason: "CANNON OVERHEATED",
+      penaltySeconds: weapon.fireCooldownSeconds,
+    });
   }
 }
 

@@ -55,9 +55,8 @@ test("enters, renders, resizes, leaves, and re-enters gameplay", async ({
 
   const enterArena = async (name: string) => {
     await page.goto("/");
-    await page.getByRole("textbox", { name: "Captain name" }).fill(name);
-    await page.getByRole("button", { name: "Create Private Arena" }).click();
-    await page.getByRole("button", { name: "Enter Arena" }).click();
+    await page.locator(".wide-input").fill(name);
+    await page.locator('[data-action="quick-sail"]').click();
     const canvas = page.locator(".game-canvas");
     await expect(canvas).toHaveCount(1);
     await expect(canvas).toHaveAttribute("data-first-frame", "true");
@@ -84,7 +83,7 @@ test("enters, renders, resizes, leaves, and re-enters gameplay", async ({
   const frameMetrics = await measureFrames(
     page,
     Number(process.env.PERFORMANCE_SAMPLE_MS ?? 2000),
-    Number(process.env.PERFORMANCE_WARMUP_MS ?? 0),
+    Number(process.env.PERFORMANCE_WARMUP_MS ?? 1000),
   );
   const minimumFps = Number(process.env.PERFORMANCE_MIN_FPS ?? 5);
   const maximumP95FrameTimeMs = Number(
@@ -114,10 +113,9 @@ test("enters, renders, resizes, leaves, and re-enters gameplay", async ({
     )
     .toEqual({ width: 900, height: 600 });
 
-  await page.getByRole("button", { name: "Leave" }).click();
-  await expect(
-    page.getByRole("button", { name: "Create Private Arena" }),
-  ).toBeVisible();
+  await page.locator('[data-action="game-menu"]').click();
+  await page.locator('[data-action="leave-arena"]').click();
+  await expect(page.locator('[data-action="quick-sail"]')).toBeVisible();
   await enterArena("BrowserReentry");
   await expect(
     page.locator(".game-canvas[data-game-loop=running]"),

@@ -53,9 +53,7 @@ test("renders the mobile lobby across supported landscape sizes", async ({
     await page.goto("/?mobile=1");
     await expect(page.locator("#app")).toHaveAttribute("data-mobile", "true");
     await expect(page.locator("[data-rotate-device]")).toBeHidden();
-    await expect(
-      page.getByRole("textbox", { name: "Captain name" }),
-    ).toBeVisible();
+    await expect(page.locator(".wide-input")).toBeVisible();
     await expect(page.locator(".mobile-control-hint")).toBeVisible();
     await page.screenshot({
       path: `output/playwright/mobile-lobby-${viewport.width}x${viewport.height}.png`,
@@ -79,9 +77,8 @@ test("blocks portrait play and exposes the compact gameplay command deck", async
 
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/?mobile=1");
-  await page.getByRole("textbox", { name: "Captain name" }).fill("MobileSmoke");
-  await page.getByRole("button", { name: "Create Private Arena" }).click();
-  await page.getByRole("button", { name: "Enter Arena" }).click();
+  await page.locator(".wide-input").fill("MobileSmoke");
+  await page.locator('[data-action="quick-sail"]').click();
   await expect(page.locator(".game-canvas")).toHaveAttribute(
     "data-game-loop",
     "running",
@@ -93,6 +90,7 @@ test("blocks portrait play and exposes the compact gameplay command deck", async
   await expect(page.locator('[data-control="sail-down"]')).toBeVisible();
   await expect(page.locator('[data-control="ammo-standard"]')).toBeVisible();
   await expect(page.locator('[data-control="ammo-explosive"]')).toBeVisible();
+  await expect(page.locator('[data-control="recovery"]')).toBeHidden();
   await expect(page.locator('[data-mobile-menu="open"]')).toBeVisible();
   await expect(page.locator("[data-mobile-hud]")).toBeVisible();
   const mobileFrames = await measureMobileFrames(page);
@@ -138,11 +136,13 @@ test("blocks portrait play and exposes the compact gameplay command deck", async
   );
   await page.locator('[data-mobile-menu="open"]').click();
   await expect(page.locator('[data-mobile-menu="true"]')).toBeVisible();
-  await expect(page.getByText("Control layout")).toBeVisible();
+  await expect(
+    page.locator('[data-mobile-menu="true"] .mobile-menu-field select'),
+  ).toBeVisible();
   await page.screenshot({
     path: "output/playwright/mobile-menu-844x390.png",
   });
-  await page.getByRole("button", { name: "Resume" }).click();
+  await page.locator('[data-mobile-menu="true"] button.primary-action').click();
   await expect(page.locator('[data-mobile-menu="true"]')).toBeHidden();
   await page.locator("[data-minimap] canvas").click();
   await expect(page.locator("[data-minimap].expanded")).toBeVisible();

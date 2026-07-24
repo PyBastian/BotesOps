@@ -85,6 +85,7 @@ export class GameSession {
   private aimPoint: AimPoint | null = null;
   private recoveryHeld = 0;
   private recoverySent = false;
+  private stuckSeconds = 0;
   private targetHits = 0;
   private waterImpacts = 0;
   private islandImpacts = 0;
@@ -135,9 +136,12 @@ export class GameSession {
     );
     this.renderer.camera.setReducedMotion(this.reducedMotion);
     this.loading = new LoadingOverlay();
-    this.performance = new PerformanceOverlay(
-      this.publicConfig?.rendering.performanceOverlay,
-    );
+    this.performance = new PerformanceOverlay({
+      ...this.publicConfig?.rendering.performanceOverlay,
+      enabled:
+        import.meta.env.DEV &&
+        (this.publicConfig?.rendering.performanceOverlay.enabled ?? true),
+    });
     this.input = new BoatInputManager(
       this.renderer.renderer.domElement,
       (ammo) =>
@@ -478,6 +482,10 @@ export class GameSession {
         controls.secondaryPressed,
       );
       const aimState = this.cursorState(local);
+      const aiming =
+        controls.primaryPressed ||
+        this.weapon.charging ||
+        this.weapon.reloading;
       this.renderer.entities.setLocalCharge(
         this.weapon.charge,
         this.weapon.reloading
@@ -487,7 +495,7 @@ export class GameSession {
             : "HIDDEN",
         this.reducedMotion,
       );
-      if (this.aimPoint)
+      if (this.aimPoint && aiming)
         this.renderer.updateAim(
           this.aimPoint,
           aimState,
@@ -495,23 +503,37 @@ export class GameSession {
           this.weapon.charge,
           dt,
         );
+      else this.renderer.hideAim();
       const half = this.room.state.mapSize / 2,
         border = Math.max(Math.abs(local.x), Math.abs(local.z)) > half - 10;
       this.hud.update(
         local,
         this.weapon.charge,
         aimState,
+        aiming,
         this.weapon.reloading,
-        this.room.state.turbulence,
         border,
         this.room.state,
       );
       this.mobileHud?.update(
         local,
         aimState,
+        aiming,
         this.weapon.reloading,
         border,
         this.room.state,
+      );
+      const capsized =
+        Math.abs(local.roll) > 0.75 || Math.abs(local.pitch) > 0.75;
+      if (
+        canControl &&
+        Math.abs(controls.throttle) > 0.5 &&
+        local.linearSpeed < 0.25
+      )
+        this.stuckSeconds += dt;
+      else this.stuckSeconds = 0;
+      this.mobileControls?.setRecoveryAvailable(
+        capsized || this.stuckSeconds > 2.5,
       );
       this.mobileControls?.update(this.weapon.charge, this.weapon.reloading);
       const weapon =

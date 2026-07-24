@@ -339,6 +339,7 @@ export class CustomizationPreviewRenderer {
 
   setSelection(selection: PlayerLoadoutSelection) {
     if (this.failed) return;
+    const customSail = selection.sailCosmeticProfile.customSail;
     Object.assign(this.playerState, {
       boatDefinitionId: selection.boatDefinitionId,
       weaponDefinitionId: selection.weaponDefinitionId,
@@ -353,6 +354,24 @@ export class CustomizationPreviewRenderer {
       sailPatternId: selection.sailCosmeticProfile.sailPatternId,
       sailEmblemId: selection.sailCosmeticProfile.sailEmblemId,
       ropeColorId: selection.sailCosmeticProfile.ropeColorId,
+      customSailAssetId: customSail?.assetId ?? "",
+      customSailFit: customSail?.fit ?? "COVER",
+      customSailScale: customSail?.scale ?? 1,
+      customSailOffsetX: customSail?.offsetX ?? 0,
+      customSailOffsetY: customSail?.offsetY ?? 0,
+      customSailRotation: customSail?.rotation ?? 0,
+      customSailMirrorX: customSail?.mirrorX ?? false,
+      customSailMirrorY: customSail?.mirrorY ?? false,
+      customSailOpacity: customSail?.opacity ?? 1,
+      customSailTint: customSail?.tint ?? "",
+      customSailPreserveColors: customSail?.preserveColors ?? true,
+    });
+    Object.assign(this.playerState.customization, {
+      hullColor: selection.cosmeticProfile.hullColor ?? "",
+      deckColor: selection.cosmeticProfile.deckColor ?? "",
+      weaponColor: selection.cosmeticProfile.weaponColor ?? "",
+      sailColor: selection.sailCosmeticProfile.sailColor ?? "",
+      ropeColor: selection.sailCosmeticProfile.ropeColor ?? "",
     });
     this.player.setCosmetics(
       selection.cosmeticProfile,

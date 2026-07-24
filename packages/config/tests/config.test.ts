@@ -133,7 +133,7 @@ describe("central configuration", () => {
       absorption: 0.46,
       seabedDepth: 12,
     });
-    expect(one.config.sky.cloudCoverage).toBe(0.3);
+    expect(one.config.sky.cloudCoverage).toBe(0.46);
     expect(one.config.boatVisual.clothSubdivisions).toBe(18);
     expect(one.config.workshop.allowedFileFormats).toEqual([
       "image/png",
@@ -144,7 +144,7 @@ describe("central configuration", () => {
     expect(one.config.combat.trajectorySegments).toBe(48);
     expect(one.config.audio.maximumSimultaneousSounds).toBe(32);
     expect(one.config.rendering.performanceOverlay.updateIntervalMs).toBe(250);
-    expect(one.config.sky.sunDiskDegrees).toBe(1.4);
+    expect(one.config.sky.sunDiskDegrees).toBe(2.2);
     expect(one.config.collisions.cameraShakeMultiplier).toBe(0.12);
   });
 

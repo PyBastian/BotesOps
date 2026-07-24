@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 280" role="img" aria-labelledby="title description">
+  <title id="title">A Pique horizontal logo concept</title>
+  <desc id="description">Industrial white A Pique wordmark cut by a red waterline with a mast-shaped A and hook-shaped Q.</desc>
+  <rect width="920" height="280" fill="#070709"/>
+  <g fill="#EEE6DF">
+    <path d="M55 226 128 38h56l73 188h-54l-12-36h-76l-12 36Zm73-80h50l-25-73Z"/>
+    <path d="M148 29h15v178h-15z" fill="#F42C1D"/>
+    <path d="m162 29 48 38h-48Z" fill="#F42C1D"/>
+    <text x="282" y="226" font-family="Oswald,Arial Narrow,sans-serif" font-size="218" font-weight="700" letter-spacing="8">PIQUE</text>
+  </g>
+  <path d="M35 172h844" stroke="#F42C1D" stroke-width="9"/>
+  <path d="M714 213c36 25 50 46 32 61 37-7 52-31 24-69" fill="none" stroke="#EEE6DF" stroke-width="12" stroke-linecap="square"/>
+  <text x="58" y="260" fill="#B7AAA5" font-family="IBM Plex Mono,monospace" font-size="17" letter-spacing="4">PUERTO // NOCHE // MALA IDEA</text>
+</svg>

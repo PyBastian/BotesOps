@@ -1,0 +1,76 @@
+@font-face {
+  font-family: "A Pique Display";
+  src: url("/assets/fonts/oswald-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "A Pique UI";
+  src: url("/assets/fonts/inter-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "A Pique Mono";
+  src: url("/assets/fonts/ibm-plex-mono-600-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  --brand-abyss: #070709;
+  --brand-smoke: #4b2d2e;
+  --brand-rust: #824334;
+  --brand-signal: #f42c1d;
+  --brand-blood: #af1918;
+  --brand-crimson: #701c1a;
+  --brand-warm-white: #eee6df;
+  --brand-muted-text: #b7aaa5;
+
+  --color-background: var(--brand-abyss);
+  --color-surface-elevated: color-mix(
+    in srgb,
+    var(--brand-smoke) 62%,
+    var(--brand-abyss)
+  );
+  --color-surface-muted: color-mix(
+    in srgb,
+    var(--brand-smoke) 38%,
+    var(--brand-abyss)
+  );
+  --color-primary: var(--brand-signal);
+  --color-primary-hover: color-mix(
+    in srgb,
+    var(--brand-signal) 82%,
+    var(--brand-warm-white)
+  );
+  --color-active: var(--brand-blood);
+  --color-danger: var(--brand-blood);
+  --color-warning: var(--brand-signal);
+  --color-health: var(--brand-warm-white);
+  --color-border: color-mix(
+    in srgb,
+    var(--brand-rust) 72%,
+    var(--brand-warm-white)
+  );
+  --color-focus: var(--brand-signal);
+  --color-disabled: var(--brand-smoke);
+  --color-text: var(--brand-warm-white);
+  --color-text-muted: var(--brand-muted-text);
+  --color-overlay: color-mix(in srgb, var(--brand-abyss) 92%, transparent);
+  --color-fog: color-mix(in srgb, var(--brand-crimson) 36%, transparent);
+  --color-rust: var(--brand-rust);
+  --color-ocean: color-mix(in srgb, var(--brand-abyss) 88%, var(--brand-smoke));
+
+  --font-display: "A Pique Display", "Arial Narrow", sans-serif;
+  --font-ui: "A Pique UI", Inter, system-ui, sans-serif;
+  --font-technical: "A Pique Mono", ui-monospace, monospace;
+  --shape-cut: 0.12rem;
+  --motion-fast: 140ms;
+  --motion-medium: 260ms;
+}

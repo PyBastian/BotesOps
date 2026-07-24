@@ -18,6 +18,7 @@ import {
 import { gameConfig } from "../src/config/serverConfig.js";
 import {
   fireProjectile,
+  OVERCHARGE_GRACE_SECONDS,
   simulateNaval,
   type NavalRuntime,
 } from "../src/naval/NavalSimulation.js";
@@ -170,6 +171,31 @@ describe("authoritative naval flow", () => {
     );
   });
 
+  it("cancels an overcharged cannon and applies its cooldown penalty", () => {
+    const room = createRoomHarness();
+    const boat = createBoat("captain-1");
+    room.state.players.set(boat.id, boat);
+    room.navalRuntime.triggerStarted.set(boat.id, { time: 0, sequence: 8 });
+    const send = vi.fn();
+    room.clients.getById = vi.fn(() => ({ send }) as unknown as Client);
+    room.state.simulationTime =
+      gameConfig.weapons.definitions.BASIC_CANNON!.maximum_charge_seconds +
+      OVERCHARGE_GRACE_SECONDS;
+
+    simulateNaval(room, room.state, room.navalRuntime, 1000 / 30);
+
+    expect(room.navalRuntime.triggerStarted.has(boat.id)).toBe(false);
+    expect(room.navalRuntime.reloadUntil.get(boat.id)).toBeGreaterThan(
+      room.state.simulationTime,
+    );
+    expect(room.state.projectiles.size).toBe(0);
+    expect(send).toHaveBeenCalledWith(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, {
+      clientShotSequence: 8,
+      reason: "CANNON OVERHEATED",
+      penaltySeconds: 1.25,
+    });
+  });
+
   it("damages another boat when a projectile hits", () => {
     const room = createRoomHarness();
     const shooter = createBoat("shooter");
@@ -199,6 +225,31 @@ describe("authoritative naval flow", () => {
       NAVAL_SERVER_MESSAGE.BOAT_DAMAGED,
       expect.objectContaining({ boatId: target.id }),
     );
+  });
+
+  it("lets projectiles pass through sail cloth", () => {
+    const room = createRoomHarness();
+    const shooter = createBoat("shooter");
+    const target = createBoat("target");
+    target.x = 10;
+    room.state.players.set(shooter.id, shooter);
+    room.state.players.set(target.id, target);
+    const projectile = new ProjectileState();
+    Object.assign(projectile, {
+      id: "sail-projectile",
+      ownerSessionId: shooter.id,
+      definitionId: gameConfig.ammunition.default_ammunition_id,
+      x: target.x + 0.7,
+      y: target.y + 3,
+      z: target.z - 0.15,
+      expiresAtTick: 100,
+    });
+    room.state.projectiles.set(projectile.id, projectile);
+
+    simulateNaval(room, room.state, room.navalRuntime, 1000 / 30);
+
+    expect(target.health).toBe(target.maxHealth);
+    expect(room.state.projectiles.has(projectile.id)).toBe(true);
   });
 
   it("collects a powerup and applies its authoritative effect", () => {

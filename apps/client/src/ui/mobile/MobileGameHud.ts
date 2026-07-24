@@ -17,16 +17,15 @@ export interface MobileGameHudCallbacks {
 export class MobileGameHud {
   readonly element = document.createElement("section");
   private readonly health = document.createElement("progress");
-  private readonly speed = document.createElement("span");
   private readonly sail = document.createElement("span");
   private readonly wind = document.createElement("span");
   private readonly status = document.createElement("span");
-  private readonly score = document.createElement("span");
   private readonly ammo = document.createElement("span");
   private readonly menu = document.createElement("aside");
   private readonly powerups = new PowerupTray("mobile-powerup-tray");
   private readonly profile: LocalPlayerProfile;
   private readonly callbacks: MobileGameHudCallbacks;
+  private lastUpdate = -Infinity;
 
   constructor(
     profile: LocalPlayerProfile,
@@ -43,18 +42,19 @@ export class MobileGameHud {
   update(
     player: PlayerState,
     aimState: string,
+    aiming: boolean,
     reloading: boolean,
     border: boolean,
     state: WorldState,
   ) {
+    const now = performance.now();
+    if (now - this.lastUpdate < 50) return;
+    this.lastUpdate = now;
     this.health.value = player.health;
     const healthRatio = player.health / Math.max(1, player.maxHealth);
     this.health.classList.toggle("health-warning", healthRatio <= 0.55);
     this.health.classList.toggle("health-critical", healthRatio <= 0.28);
-    this.speed.textContent = `${player.linearSpeed.toFixed(1)} m/s`;
-    this.sail.textContent = t(
-      player.targetSailState || player.sailState || "FURLED",
-    );
+    write(this.sail, t(player.targetSailState || player.sailState || "FURLED"));
     const relativeWind = Math.cos(
       Math.atan2(state.wind.directionX, state.wind.directionZ) -
         player.rotationY,
@@ -66,12 +66,19 @@ export class MobileGameHud {
           ? "HEADWIND"
           : "CROSSWIND";
     this.wind.dataset.windState = windState;
-    this.wind.textContent = t(windState);
-    this.score.textContent = `K ${player.kills} · D ${player.deaths}`;
-    this.ammo.textContent = t(player.ammoId);
-    this.status.textContent = `${t(aimState)}${reloading ? ` · ${t("RELOADING")}` : ""}${border ? ` · ${t("BORDER")}` : ""}`;
+    write(this.wind, t(windState));
+    write(this.ammo, t(player.ammoId));
+    const status = reloading
+      ? t("RELOADING")
+      : border
+        ? `⚠ ${t("BORDER")}`
+        : aiming && aimState !== "VALID"
+          ? t(aimState)
+          : "";
+    write(this.status, status);
     this.status.dataset.state = aimState;
-    this.powerups.update();
+    this.status.classList.toggle("hidden", !status);
+    this.powerups.update(now);
   }
 
   showPowerup(kind: PowerupKind, durationSeconds: number) {
@@ -79,7 +86,8 @@ export class MobileGameHud {
   }
 
   setMessage(message: string) {
-    this.status.textContent = t(message);
+    write(this.status, t(message));
+    this.status.classList.remove("hidden");
   }
 
   closeMenu() {
@@ -94,7 +102,6 @@ export class MobileGameHud {
   private build(roomCode: string) {
     this.health.max = 100;
     this.health.className = "mobile-health";
-    this.speed.className = "mobile-speed";
     this.sail.className = "mobile-sail";
     this.wind.className = "mobile-wind";
     const topLeft = document.createElement("div");
@@ -102,15 +109,14 @@ export class MobileGameHud {
     const hull = document.createElement("span");
     hull.textContent = t("HULL");
     hull.className = "mobile-hud-label";
-    topLeft.append(hull, this.health, this.speed, this.sail, this.wind);
+    topLeft.append(hull, this.health, this.sail, this.wind);
 
     this.status.className = "mobile-hud-status";
     this.status.dataset.mobileStatus = "true";
-    this.status.textContent = t("READY");
+    this.status.classList.add("hidden");
 
     const topRight = document.createElement("div");
     topRight.className = "mobile-hud-top-right";
-    this.score.className = "mobile-score";
     this.ammo.className = "mobile-ammo";
     const pause = document.createElement("button");
     pause.type = "button";
@@ -118,7 +124,7 @@ export class MobileGameHud {
     pause.dataset.mobileMenu = "open";
     pause.setAttribute("aria-label", t("Open match menu"));
     pause.onclick = () => this.openMenu();
-    topRight.append(this.score, this.ammo, pause);
+    topRight.append(this.ammo, pause);
     this.element.append(topLeft, this.status, topRight, this.powerups.element);
 
     this.menu.className = "mobile-menu-sheet";
@@ -248,6 +254,10 @@ export class MobileGameHud {
     this.menu.hidden = false;
     this.callbacks.pause();
   }
+}
+
+function write(element: HTMLElement, value: string) {
+  if (element.textContent !== value) element.textContent = value;
 }
 
 function button(label: string, action: () => void) {

@@ -389,6 +389,42 @@ export function circleHitsBoat(
       radius
   );
 }
+
+export function projectileHitsBoat(
+  x: number,
+  y: number,
+  z: number,
+  boat: {
+    x: number;
+    y: number;
+    z: number;
+    yaw?: number;
+    rotationY?: number;
+    width?: number;
+    length?: number;
+    mastHeight?: number;
+  },
+  radius = 0.35,
+) {
+  const yaw = boat.yaw ?? boat.rotationY ?? 0;
+  const dx = x - boat.x;
+  const dz = z - boat.z;
+  const localX = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  const localZ = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  const halfWidth = (boat.width ?? BOAT_WIDTH) / 2;
+  const halfLength = (boat.length ?? BOAT_LENGTH) / 2;
+  const hullX = Math.max(-halfWidth, Math.min(halfWidth, localX));
+  const hullZ = Math.max(-halfLength, Math.min(halfLength, localZ));
+  const hitsHull =
+    y >= boat.y - 0.75 - radius &&
+    y <= boat.y + 1.05 + radius &&
+    Math.hypot(localX - hullX, localZ - hullZ) <= radius;
+  const hitsMast =
+    y >= boat.y + 0.5 - radius &&
+    y <= boat.y + 0.5 + (boat.mastHeight ?? 4.4) + radius &&
+    Math.hypot(localX, localZ + 0.15) <= 0.1 + radius;
+  return hitsHull || hitsMast;
+}
 export function calculateWeaponAimTarget(
   boat: { x: number; y: number; z: number; yaw: number },
   aim: WeaponAimInput,

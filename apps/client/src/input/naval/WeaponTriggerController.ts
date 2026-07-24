@@ -62,6 +62,14 @@ export class WeaponTriggerController {
     this.reloadUntil =
       performance.now() + PROJECTILES[ammo].reloadSeconds * 1000;
   }
+  rejected(sequence: number, penaltySeconds = 0) {
+    if (sequence !== this.sequence) return;
+    this.held = false;
+    this.reloadUntil = Math.max(
+      this.reloadUntil,
+      performance.now() + penaltySeconds * 1000,
+    );
+  }
   get charge() {
     return this.held
       ? Math.min(

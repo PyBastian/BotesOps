@@ -29,6 +29,7 @@ type RoomRequest = {
   name: string;
   code?: string;
   settings?: NavalRoomSettings;
+  quick?: boolean;
 };
 
 export class App {
@@ -91,6 +92,8 @@ export class App {
     this.lobby = new LobbyView(
       code.ok ? code.value : "",
       this.profile.displayName,
+      (name) =>
+        this.launchSavedLoadout({ action: "CREATE", name, quick: true }),
       (name, settings) =>
         this.launchSavedLoadout({ action: "CREATE", name, settings }),
       (name, room) =>
@@ -117,7 +120,8 @@ export class App {
               loadout,
             )
           : await this.connection.join(request.code!, request.name, loadout);
-      await this.showStaging(room, request.name, loadout);
+      if (request.quick) await this.enter(room, request.name);
+      else await this.showStaging(room, request.name, loadout);
     } catch (error) {
       if (import.meta.env.DEV)
         console.error("[BoatOps:Network] Arena connection failed", error);

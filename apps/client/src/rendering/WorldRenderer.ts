@@ -7,7 +7,6 @@ import {
   DodecahedronGeometry,
   DoubleSide,
   DynamicDrawUsage,
-  Fog,
   Float32BufferAttribute,
   Group,
   HemisphereLight,
@@ -19,7 +18,6 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
-  PlaneGeometry,
   PointLight,
   RingGeometry,
   Scene,
@@ -182,6 +180,8 @@ export class WorldRenderer {
   private qualityLowSeconds = 0;
   private qualityHighSeconds = 0;
   private qualityCooldownSeconds = 0;
+  private qualityFps = 60;
+  private qualityReason = "initial preset";
   private shadowRefreshSeconds = 0;
   private effectsEnabled = true;
   private crestFoamEnabled = true;
@@ -296,14 +296,7 @@ export class WorldRenderer {
     const horizon = new Color(this.skySettings.horizonColor).multiplyScalar(
       1 - state.turbulence * 0.18,
     );
-    const fogFar = Math.max(
-      state.mapSize * 0.55,
-      (publicConfig?.environment.atmosphericFadeDistance ??
-        state.mapSize * 0.86) /
-        (1 + state.turbulence * 0.22),
-    );
     this.scene.background = horizon;
-    this.scene.fog = new Fog(horizon, fogFar * 0.28, fogFar);
     this.camera = new CameraController(container);
     this.entities = new EntityManager(this.scene, localId, publicConfig);
     const maskResolution = Math.max(
@@ -1042,6 +1035,15 @@ export class WorldRenderer {
     this.lastAimTimeMs = performance.now() - startedAt;
   }
 
+  hideAim() {
+    this.aimCursor.visible = false;
+    this.trajectory.visible = false;
+    this.trajectoryPips.visible = false;
+    this.trajectoryPips.count = 0;
+    this.trajectoryEndpoint.visible = false;
+    this.trajectoryPointCount = 0;
+  }
+
   private updateTrajectoryAnimation(dt: number) {
     if (this.trajectoryPointCount < 2 || !this.trajectory.visible) return;
     this.trajectoryAnimation =
@@ -1155,10 +1157,11 @@ export class WorldRenderer {
     if (!settings?.dynamicQuality || this.qualityIds.length < 2) return;
     this.qualityCooldownSeconds = Math.max(0, this.qualityCooldownSeconds - dt);
     const fps = 1 / Math.max(0.001, dt);
-    if (fps < settings.minimumAcceptableFps) {
+    this.qualityFps += (Math.min(120, fps) - this.qualityFps) * 0.06;
+    if (this.qualityFps < settings.minimumAcceptableFps) {
       this.qualityLowSeconds += dt;
       this.qualityHighSeconds = 0;
-    } else if (fps >= settings.targetFps) {
+    } else if (this.qualityFps >= settings.targetFps) {
       this.qualityHighSeconds += dt;
       this.qualityLowSeconds = 0;
     } else {
@@ -1168,24 +1171,31 @@ export class WorldRenderer {
     if (this.qualityCooldownSeconds > 0) return;
     const window = settings.sampleWindowSeconds ?? 2;
     if (this.qualityLowSeconds >= window && this.qualityIndex > 0) {
-      this.setQuality(this.qualityIndex - 1);
+      this.setQuality(
+        this.qualityIndex - 1,
+        `${Math.round(this.qualityFps)} FPS below ${settings.minimumAcceptableFps}`,
+      );
       this.qualityLowSeconds = 0;
     } else if (
-      this.qualityHighSeconds >= window &&
+      this.qualityHighSeconds >= window * 4 &&
       this.qualityIndex < this.maximumQualityIndex
     ) {
-      this.setQuality(this.qualityIndex + 1);
+      this.setQuality(
+        this.qualityIndex + 1,
+        `${Math.round(this.qualityFps)} FPS sustained above ${settings.targetFps}`,
+      );
       this.qualityHighSeconds = 0;
     }
   }
 
-  private setQuality(index: number) {
+  private setQuality(index: number, reason: string) {
     const id = this.qualityIds[index];
     const preset = id
       ? this.publicConfig?.rendering.qualityPresets[id]
       : undefined;
     if (!preset) return;
     this.qualityIndex = index;
+    this.qualityReason = reason;
     this.effectsEnabled = preset.effects;
     this.crestFoamEnabled = preset.crestFoam && this.crestFoamAllowed;
     this.renderer.setPixelRatio(
@@ -1220,6 +1230,8 @@ export class WorldRenderer {
       effects: `${this.effects.length}/${this.effectPool.length}`,
       clouds: `${this.cloudTop.count}/${this.maximumCloudCount}`,
       quality: this.qualityIds[this.qualityIndex] ?? "default",
+      qualityReason: this.qualityReason,
+      qualityFps: Math.round(this.qualityFps),
       shadows: this.renderer.shadowMap.enabled,
     };
   }

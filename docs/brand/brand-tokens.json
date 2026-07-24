@@ -1,0 +1,29 @@
+{
+  "name": "A Pique",
+  "slogan": "Que no te lleve la corriente maldita oe.",
+  "colors": {
+    "abyssBlack": "#070709",
+    "smokedBrown": "#4B2D2E",
+    "rustedCopper": "#824334",
+    "signalRed": "#F42C1D",
+    "bloodRed": "#AF1918",
+    "deepCrimson": "#701C1A",
+    "warmWhite": "#EEE6DF",
+    "mutedText": "#B7AAA5"
+  },
+  "typography": {
+    "display": "Oswald",
+    "ui": "Inter",
+    "technical": "IBM Plex Mono"
+  },
+  "shape": {
+    "cornerRadius": "0.12rem",
+    "border": "1px",
+    "panelStyle": "matte, rectangular, sparse"
+  },
+  "motion": {
+    "fast": "140ms",
+    "medium": "260ms",
+    "metaphors": ["sink", "tide", "rope tension", "recoil", "drag downward"]
+  }
+}

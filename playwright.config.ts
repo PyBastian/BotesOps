@@ -7,6 +7,9 @@ export default defineConfig({
   testDir: "./tests/browser",
   timeout: 60_000,
   fullyParallel: false,
+  // GPU-heavy smoke tests contend for the same software WebGL device in CI.
+  // Keep their frame-time measurements isolated instead of weakening budgets.
+  workers: 1,
   use: {
     baseURL,
     channel: "chrome",

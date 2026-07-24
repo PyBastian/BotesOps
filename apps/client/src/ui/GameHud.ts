@@ -4,21 +4,19 @@ import { PowerupTray } from "./PowerupTray";
 
 export class GameHud {
   readonly element = document.createElement("header");
-  readonly count = document.createElement("span");
-  readonly status = document.createElement("span");
-  private stats = document.createElement("span");
-  private charge = document.createElement("progress");
-  private health = document.createElement("progress");
-  private lock = document.createElement("span");
-  private playground = document.createElement("small");
-  private wind = document.createElement("div");
-  private windDetails = document.createElement("small");
-  private sailState = document.createElement("strong");
-  private sailDeployment = document.createElement("progress");
-  private sailSegments = new Map<string, HTMLElement>();
-  private propulsion = document.createElement("small");
-  private feedback = document.createElement("span");
-  private powerups = new PowerupTray();
+  private readonly charge = document.createElement("progress");
+  private readonly health = document.createElement("progress");
+  private readonly ammo = document.createElement("strong");
+  private readonly aimStatus = document.createElement("span");
+  private readonly wind = document.createElement("div");
+  private readonly windDetails = document.createElement("small");
+  private readonly sailState = document.createElement("strong");
+  private readonly sailDeployment = document.createElement("progress");
+  private readonly sailSegments = new Map<string, HTMLElement>();
+  private readonly feedback = document.createElement("span");
+  private readonly powerups = new PowerupTray();
+  private readonly menu = document.createElement("aside");
+  private readonly menuStatus = document.createElement("small");
   private previousSailState = "FURLED";
   private feedbackUntil = 0;
   private damageFlashUntil = 0;
@@ -26,18 +24,6 @@ export class GameHud {
 
   constructor(name: string, code: string, leave: () => void) {
     this.element.className = "hud dark-fantasy-hud";
-    const brand = document.createElement("div");
-    brand.className = "hud-brand";
-    const identity = document.createElement("strong");
-    identity.textContent = name;
-    identity.className = "captain-name";
-    const room = document.createElement("strong");
-    room.textContent = code;
-    room.className = "room-code";
-    const title = document.createElement("span");
-    title.textContent = t("TIDEFIRE · NAVAL ARENA");
-    title.className = "hud-title";
-    brand.append(title, identity, room);
 
     const instrument = document.createElement("div");
     instrument.className = "wind-instrument";
@@ -66,145 +52,173 @@ export class GameHud {
     this.sailDeployment.className = "sail-deployment";
     sailing.append(sailLabel, row, this.sailState, this.sailDeployment);
 
-    const telemetry = document.createElement("div");
-    telemetry.className = "hud-telemetry";
-    this.propulsion.className = "propulsion-readout";
-    const recovery = document.createElement("small");
-    recovery.textContent = t("R · recover");
-    recovery.className = "recovery-hint";
-    this.playground.className = "playground-stats";
-    this.playground.textContent = t("Targets 0 · Water 0 · Islands 0");
-    telemetry.append(
-      this.stats,
-      this.count,
-      this.propulsion,
-      recovery,
-      this.playground,
-    );
-
     const weapon = document.createElement("div");
     weapon.className = "hud-weapon";
-    const chargeLabel = document.createElement("small");
-    chargeLabel.textContent = t("CANNON CHARGE");
     const healthLabel = document.createElement("small");
     healthLabel.textContent = t("HULL");
-    this.charge.max = 1;
-    this.charge.className = "charge-meter";
+    const chargeLabel = document.createElement("small");
+    chargeLabel.textContent = t("CANNON");
     this.health.max = 100;
     this.health.className = "health-meter";
-    weapon.append(healthLabel, this.health, chargeLabel, this.charge);
+    this.charge.max = 1;
+    this.charge.className = "charge-meter";
+    this.ammo.className = "hud-ammo";
+    weapon.append(
+      healthLabel,
+      this.health,
+      chargeLabel,
+      this.charge,
+      this.ammo,
+    );
 
-    this.lock.className = "aim-readout";
+    this.aimStatus.className = "aim-readout hidden";
     this.feedback.className = "sail-feedback";
-    const copy = button("Copy invite", () => {
-      void navigator.clipboard
-        .writeText(`${location.origin}/?room=${code}`)
-        .then(() => (this.status.textContent = t("✓ Invite copied")))
-        .catch(() => (this.status.textContent = t("Copy failed")));
-    });
-    const quit = button("Leave", leave);
-    quit.className = "danger";
-    this.status.textContent = t("● Connected");
-    this.status.className = "connected";
-    this.lock.textContent = t("Click sea to aim");
-    this.playground.classList.toggle("hidden", !import.meta.env.DEV);
-    const topLeft = region("hud-top-left", brand, copy, this.status, quit);
-    const topCenter = region("hud-top-center", instrument);
-    const bottomLeft = region("hud-bottom-left", sailing, telemetry);
-    const bottomCenter = region("hud-bottom-center", weapon, this.lock);
+    const openMenu = button("Menu", () => (this.menu.hidden = false));
+    openMenu.className = "hud-menu-button";
+    openMenu.dataset.action = "game-menu";
+    this.buildMenu(name, code, leave);
     this.element.append(
-      topLeft,
-      topCenter,
-      bottomLeft,
-      bottomCenter,
+      region("hud-top-left", openMenu),
+      region("hud-top-center", instrument),
+      region("hud-bottom-left", sailing),
+      region("hud-bottom-center", weapon, this.aimStatus),
       this.feedback,
       this.powerups.element,
+      this.menu,
     );
   }
 
   update(
-    p: PlayerState,
+    player: PlayerState,
     charge: number,
     aimState: string,
+    aiming: boolean,
     reloading: boolean,
-    turbulence: number,
     border: boolean,
     state: WorldState,
   ) {
     const now = performance.now();
     if (now - this.lastUpdate < 1000 / 30) return;
     this.lastUpdate = now;
-    const sail = p.sailState || "FURLED";
-    const target = p.targetSailState || sail;
-    this.stats.textContent = `${p.linearSpeed.toFixed(1)} m/s · ${t(p.ammoId)} · K ${p.kills} / D ${p.deaths} · ${t("Sea")} ${Math.round(turbulence * 100)}%${border ? ` · ⚠ ${t("BORDER")}` : ""}`;
-    this.health.value = p.health;
-    const healthRatio = p.health / Math.max(1, p.maxHealth);
+    const sail = player.sailState || "FURLED";
+    const target = player.targetSailState || sail;
+    this.health.max = player.maxHealth;
+    this.health.value = player.health;
+    const healthRatio = player.health / Math.max(1, player.maxHealth);
     this.health.classList.toggle("health-warning", healthRatio <= 0.55);
     this.health.classList.toggle("health-critical", healthRatio <= 0.28);
+    this.health.classList.toggle("damage-flash", now < this.damageFlashUntil);
     this.charge.value = charge;
-    this.sailState.textContent =
-      sail === target ? t(sail) : `${t(sail)} → ${t(target)}`;
-    this.sailDeployment.value = p.sailDeployment;
+    write(this.ammo, t(player.ammoId));
+    write(
+      this.sailState,
+      sail === target ? t(sail) : `${t(sail)} → ${t(target)}`,
+    );
+    this.sailDeployment.value = player.sailDeployment;
     this.sailSegments.forEach((segment, id) => {
       segment.classList.toggle("active", id === sail);
       segment.classList.toggle("target", id === target && id !== sail);
     });
-    this.propulsion.textContent = `${t("ROW")} ${Math.abs(p.rowingForce).toFixed(1)} · ${t("SAIL")} ${Math.abs(p.sailingForce).toFixed(1)} · ${t("DRIFT")} ${Math.abs(p.crosswindForce).toFixed(1)}`;
     const windAngle =
-      Math.atan2(state.wind.directionX, state.wind.directionZ) - p.rotationY;
-    this.wind.style.transform = `rotate(${windAngle}rad)`;
+      Math.atan2(state.wind.directionX, state.wind.directionZ) -
+      player.rotationY;
+    const rotation = `rotate(${windAngle.toFixed(3)}rad)`;
+    if (this.wind.style.transform !== rotation)
+      this.wind.style.transform = rotation;
     const alignment = Math.cos(windAngle);
-    const angleLabel =
+    const windState =
       alignment > 0.65
         ? "GOOD WIND"
         : alignment < -0.65
           ? "HEADWIND"
           : "CROSSWIND";
-    this.wind.dataset.windState = angleLabel;
-    this.windDetails.dataset.windState = angleLabel;
-    this.windDetails.textContent = `${t(angleLabel)} · ${state.wind.speed.toFixed(1)} m/s · ${t("gust")} ×${state.wind.gustMultiplier.toFixed(2)} · ${Math.round((Math.max(0, p.sailingForce) / 7) * 100)}% ${t("drive")}`;
-    this.lock.textContent = `${t(aimState)}${reloading ? ` · ${t("RELOADING")}` : ""} · ${t("Cannon")} ${Math.round((p.cannonPitch * 180) / Math.PI)}° · ${t("hold click to charge")}`;
+    this.wind.dataset.windState = windState;
+    this.windDetails.dataset.windState = windState;
+    write(this.windDetails, t(windState));
+
+    const status = reloading
+      ? t("RELOADING")
+      : border
+        ? `⚠ ${t("BORDER")}`
+        : aiming && aimState !== "VALID"
+          ? t(aimState)
+          : "";
+    write(this.aimStatus, status);
+    this.aimStatus.classList.toggle("hidden", !status);
     if (sail !== this.previousSailState) {
-      this.feedback.textContent =
+      write(
+        this.feedback,
         sail === "FURLED"
           ? t("Sail furled")
           : sail === "HALF"
             ? t("Half sail")
-            : t("Full sail");
+            : t("Full sail"),
+      );
       this.feedbackUntil = now + 1600;
       this.previousSailState = sail;
     }
     this.feedback.classList.toggle("visible", now < this.feedbackUntil);
     this.powerups.update(now);
-    this.health.classList.toggle("damage-flash", now < this.damageFlashUntil);
   }
 
-  setCount(n: number) {
-    this.count.textContent = t(
-      n === 1 ? "{count} captain" : "{count} captains",
-      { count: n },
-    );
+  setCount(count: number) {
+    this.element.dataset.playerCount = String(count);
   }
+
   setPlaygroundStats(targets: number, water: number, islands: number) {
-    this.playground.textContent = t(
-      "Targets {targets} · Water {water} · Islands {islands}",
-      { targets, water, islands },
-    );
+    if (!import.meta.env.DEV) return;
+    this.element.dataset.impactStats = `${targets}/${water}/${islands}`;
   }
+
   flashDamage(durationMs = 260) {
     this.damageFlashUntil = performance.now() + durationMs;
   }
+
   showPowerup(kind: PowerupKind, durationSeconds: number) {
     this.powerups.show(kind, durationSeconds);
   }
+
+  showFeedback(message: string, durationMs = 1600) {
+    write(this.feedback, message);
+    this.feedbackUntil = performance.now() + durationMs;
+    this.feedback.classList.add("visible");
+  }
+
+  private buildMenu(name: string, code: string, leave: () => void) {
+    this.menu.className = "game-menu-sheet";
+    this.menu.hidden = true;
+    const heading = document.createElement("strong");
+    heading.textContent = t("Captain’s menu");
+    const identity = document.createElement("span");
+    identity.textContent = `${name} · ${code}`;
+    this.menuStatus.textContent = t(
+      "The arena keeps sailing while this menu is open.",
+    );
+    const resume = button("Resume", () => (this.menu.hidden = true));
+    resume.className = "primary-action";
+    const copy = button("Copy invite link", () => {
+      void navigator.clipboard
+        ?.writeText(`${location.origin}/?room=${code}`)
+        .then(() => write(this.menuStatus, t("Invite copied")))
+        .catch(() => write(this.menuStatus, t("Copy unavailable")));
+    });
+    const quit = button("Leave arena", leave);
+    quit.className = "danger";
+    quit.dataset.action = "leave-arena";
+    this.menu.append(heading, identity, this.menuStatus, resume, copy, quit);
+  }
+}
+
+function write(element: HTMLElement, value: string) {
+  if (element.textContent !== value) element.textContent = value;
 }
 
 function button(label: string, action: () => void) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = t(label);
-  b.onclick = action;
-  return b;
+  const element = document.createElement("button");
+  element.type = "button";
+  element.textContent = t(label);
+  element.onclick = action;
+  return element;
 }
 
 function region(className: string, ...children: HTMLElement[]) {

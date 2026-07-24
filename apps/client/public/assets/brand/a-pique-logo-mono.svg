@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" role="img" aria-labelledby="title">
+  <title id="title">A Pique monochrome stencil concept</title>
+  <g fill="#070709">
+    <path d="M25 190 91 28h46l66 162h-46l-12-33H82l-12 33Zm70-73h37l-18-52Z"/>
+    <path d="M108 18h12v161h-12zM120 18l41 31h-41z"/>
+    <text x="222" y="190" font-family="Oswald,Arial Narrow,sans-serif" font-size="184" font-weight="700" letter-spacing="4">PIQUE</text>
+  </g>
+  <path d="M12 139h720" stroke="#070709" stroke-width="7"/>
+</svg>

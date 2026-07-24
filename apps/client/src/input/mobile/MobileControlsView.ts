@@ -15,6 +15,7 @@ export class MobileControlsView {
   private readonly aimVector = document.createElement("span");
   private readonly charge = document.createElement("progress");
   private readonly recoveryProgress = document.createElement("progress");
+  private readonly recovery: HTMLButtonElement;
   private readonly input: BoatInputManager;
   private readonly canvas: HTMLCanvasElement;
   private readonly callbacks: MobileControlsCallbacks;
@@ -36,6 +37,7 @@ export class MobileControlsView {
     this.input = input;
     this.settings = settings;
     this.callbacks = callbacks;
+    this.recovery = this.recoveryButton();
     this.element.className = "mobile-controls";
     this.element.dataset.mobileControls = "true";
     this.build();
@@ -62,6 +64,10 @@ export class MobileControlsView {
   update(charge: number, reloading: boolean) {
     this.charge.value = charge;
     this.charge.classList.toggle("is-reloading", reloading);
+  }
+
+  setRecoveryAvailable(value: boolean) {
+    this.recovery.hidden = !value;
   }
 
   dispose() {
@@ -113,8 +119,9 @@ export class MobileControlsView {
       ),
       this.action(t("Zoom −"), "zoom-out", () => this.callbacks.zoom(-1)),
       this.action(t("Zoom +"), "zoom-in", () => this.callbacks.zoom(1)),
-      this.recoveryButton(),
+      this.recovery,
     );
+    this.recovery.hidden = true;
 
     this.element.append(this.joystick, this.aim, utilities);
   }
@@ -226,6 +233,7 @@ export class MobileControlsView {
     const dead = radius * 0.22;
     const steering = Math.abs(x) < dead ? 0 : x > 0 ? 1 : -1;
     const throttle = Math.abs(y) < dead ? 0 : y < 0 ? 1 : -1;
+    if (steering || throttle) this.joystick.classList.add("used");
     this.input.setMobileMovement(throttle, steering);
   }
 
@@ -268,6 +276,7 @@ export class MobileControlsView {
     const y = (dy / distance) * Math.min(distance, rect.height * 0.36);
     this.aimVector.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
     const sensitivity = this.settings.aimSensitivity;
+    if (distance > rect.width * 0.12) this.aim.classList.add("used");
     const nx = (dx / distance) * sensitivity;
     const ny = (dy / distance) * sensitivity;
     const canvas = this.canvas.getBoundingClientRect();

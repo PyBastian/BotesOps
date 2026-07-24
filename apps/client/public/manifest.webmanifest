@@ -1,15 +1,15 @@
 {
-  "name": "Tidefire — Naval Arena",
-  "short_name": "Tidefire",
+  "name": "A Pique — Arena Naval",
+  "short_name": "A Pique",
   "lang": "es",
   "start_url": "/",
   "display": "fullscreen",
-  "background_color": "#090b0f",
-  "theme_color": "#090b0f",
+  "background_color": "#070709",
+  "theme_color": "#070709",
   "orientation": "landscape",
   "icons": [
     {
-      "src": "/tidefire-icon.svg",
+      "src": "/a-pique-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

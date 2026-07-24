@@ -32,7 +32,7 @@ export class MobileExperienceController {
     title.textContent = t("Rotate device");
     const copy = document.createElement("p");
     copy.textContent = t(
-      "Tidefire is designed for landscape play. Rotate your phone to command the ship.",
+      "A Pique is designed for landscape play. Rotate your phone before the sea does it for you.",
     );
     card.append(phone, title, copy);
     this.element.append(card);

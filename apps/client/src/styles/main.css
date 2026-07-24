@@ -1,3 +1,5 @@
+@import "./brand-tokens.css";
+
 :root {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   color: #f4fcff;
@@ -298,6 +300,35 @@ button:disabled {
 }
 .secondary-action {
   background: #16334a;
+}
+.quick-sail-action {
+  min-height: 3.25rem;
+  background: linear-gradient(90deg, #1d5b58, #2b7770, #1d5b58);
+  border-color: #9ad8c8;
+  box-shadow: 0 8px 24px #00131f88;
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.lobby-disclosure {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #477b8d66;
+  border-radius: 0.45rem;
+  background: #07152299;
+}
+.lobby-disclosure summary {
+  cursor: pointer;
+  color: #c1d8e4;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.lobby-disclosure[open] summary {
+  margin-bottom: 0.15rem;
+  color: #f2e6c2;
 }
 .lobby-divider {
   width: 100%;
@@ -1660,6 +1691,12 @@ progress::-webkit-progress-value {
   top: max(0.65rem, env(safe-area-inset-top));
   border-radius: 0.35rem;
 }
+.hud-menu-button {
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border-color: #8f744288;
+  background: #102b3de8;
+}
 .hud-top-center {
   left: 50%;
   top: max(4.7rem, env(safe-area-inset-top));
@@ -1671,7 +1708,7 @@ progress::-webkit-progress-value {
   bottom: max(0.65rem, env(safe-area-inset-bottom));
   align-items: stretch;
   flex-direction: column;
-  width: min(440px, calc(50vw - 1rem));
+  width: min(310px, calc(42vw - 1rem));
   border-radius: 0.35rem;
 }
 .hud-bottom-center {
@@ -1680,7 +1717,7 @@ progress::-webkit-progress-value {
   transform: translateX(-50%);
   align-items: stretch;
   flex-direction: column;
-  width: min(340px, 36vw);
+  width: min(280px, 32vw);
   border-radius: 0.35rem;
 }
 .hud-top-left .hud-brand {
@@ -1699,6 +1736,42 @@ progress::-webkit-progress-value {
 .hud-bottom-center .aim-readout {
   text-align: center;
   white-space: normal;
+}
+.hud-ammo {
+  grid-column: 1 / -1;
+  color: #d7ae68;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-align: right;
+  text-transform: uppercase;
+}
+.game-menu-sheet {
+  position: fixed;
+  top: max(0.65rem, env(safe-area-inset-top));
+  left: max(0.65rem, env(safe-area-inset-left));
+  z-index: 35;
+  display: grid;
+  gap: 0.65rem;
+  width: min(21rem, calc(100vw - 1.3rem));
+  padding: 1rem;
+  border: 1px solid #8f7442;
+  border-radius: 0.55rem;
+  background: #07111cf5;
+  box-shadow: 0 20px 70px #000d;
+  pointer-events: auto;
+}
+.game-menu-sheet[hidden] {
+  display: none;
+}
+.game-menu-sheet > strong {
+  color: #e8e6df;
+  font:
+    700 1.2rem/1 Georgia,
+    serif;
+}
+.game-menu-sheet > span,
+.game-menu-sheet > small {
+  color: #9bb4c5;
 }
 .hud-bottom-left .hud-telemetry {
   font-size: 0.72rem;
@@ -2256,6 +2329,9 @@ progress::-webkit-progress-value {
   -webkit-user-select: none;
   user-select: none;
 }
+.mobile-utility-row [hidden] {
+  display: none;
+}
 .mobile-joystick,
 .mobile-aim-fire {
   position: absolute;
@@ -2329,6 +2405,11 @@ progress::-webkit-progress-value {
   letter-spacing: 0.08em;
   text-align: center;
   text-shadow: 0 1px 3px #000;
+  transition: opacity 240ms ease;
+}
+.mobile-joystick.used .mobile-control-label,
+.mobile-aim-fire.used .mobile-control-label {
+  opacity: 0;
 }
 .mobile-charge-ring {
   position: absolute;
@@ -2448,15 +2529,10 @@ progress::-webkit-progress-value {
   width: clamp(4rem, 12vw, 7rem);
   height: 0.35rem;
 }
-.mobile-speed,
 .mobile-sail,
 .mobile-wind,
-.mobile-score,
 .mobile-ammo {
   white-space: nowrap;
-}
-.mobile-speed {
-  color: #b8e7e6;
 }
 .mobile-sail {
   color: #d7ae68;
@@ -2748,5 +2824,249 @@ progress::-webkit-progress-value {
   }
   .workshop-sticky-actions .primary-action {
     grid-column: 1 / -1;
+  }
+}
+
+/* A Pique identity layer: semantic tokens keep the legacy layout readable. */
+:root {
+  font-family: var(--font-ui);
+  color: var(--color-text);
+  background: var(--color-background);
+  --ink: var(--color-text);
+  --muted: var(--color-text-muted);
+  --line: var(--color-border);
+  --panel: var(--color-surface-elevated);
+  --blue: var(--color-focus);
+  --brass: var(--color-rust);
+  --danger: var(--color-danger);
+}
+
+body,
+.lobby {
+  background: var(--color-background);
+}
+
+button {
+  border-color: var(--color-border);
+  border-radius: var(--shape-cut);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  transition-duration: var(--motion-fast);
+}
+
+button:hover:not(:disabled) {
+  background: var(--brand-smoke);
+  border-color: var(--brand-signal);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline-color: var(--color-focus);
+}
+
+.menu-scene,
+.menu-scene .preview-canvas {
+  background: var(--brand-abyss);
+}
+
+.lobby::before {
+  opacity: 0.38;
+  background:
+    linear-gradient(
+      112deg,
+      transparent 0 64%,
+      var(--color-fog) 64% 65%,
+      transparent 66%
+    ),
+    repeating-linear-gradient(
+      170deg,
+      transparent 0 86px,
+      color-mix(in srgb, var(--brand-signal) 4%, transparent) 87px 88px
+    );
+}
+
+.menu-panel,
+.lobby-card,
+.menu-dialog,
+.staging-panel,
+.workshop-controls,
+.match-card,
+.game-menu-sheet,
+.mobile-menu-sheet {
+  border-color: var(--color-border);
+  border-radius: var(--shape-cut);
+  background: var(--color-overlay);
+  box-shadow: 0 24px 70px
+    color-mix(in srgb, var(--brand-abyss) 80%, transparent);
+  backdrop-filter: none;
+}
+
+.menu-panel {
+  animation: brand-sink-in var(--motion-medium) ease-out both;
+}
+
+.menu-tabs,
+.workshop-category-tabs {
+  border-color: color-mix(in srgb, var(--brand-rust) 55%, transparent);
+  background: var(--brand-abyss);
+}
+
+.menu-tab.selected,
+.menu-tab:hover:not(:disabled),
+.workshop-category-tab[aria-selected="true"] {
+  border-color: var(--brand-signal);
+  background: var(--brand-blood);
+  color: var(--brand-warm-white);
+}
+
+.eyebrow,
+.form-label,
+.workshop-section-label,
+.mobile-hud-label {
+  color: var(--brand-signal);
+  font-family: var(--font-technical);
+}
+
+.lobby h1,
+.staging-header h1,
+.workshop-header h1,
+.match-title,
+.game-menu-sheet > strong,
+.mobile-menu-sheet header strong {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.lobby h1 {
+  color: var(--brand-warm-white);
+  font-size: clamp(3.2rem, 9vw, 5.5rem);
+  text-shadow: 6px 6px 0 var(--brand-crimson);
+}
+
+.lobby-card::after {
+  color: var(--brand-rust);
+}
+
+.menu-subtitle,
+.lobby p,
+.control-hint,
+.menu-panel-heading p,
+.workshop-category-heading small,
+.match-copy {
+  color: var(--color-text-muted);
+}
+
+.lobby input,
+.lobby select,
+.lobby-preset-button,
+.lobby-disclosure,
+.workshop-field select,
+.staging-player {
+  border-color: color-mix(in srgb, var(--brand-rust) 70%, transparent);
+  border-radius: var(--shape-cut);
+  background: var(--brand-abyss);
+  color: var(--color-text);
+}
+
+.primary-action,
+.quick-sail-action {
+  border-color: var(--brand-signal);
+  background: var(--brand-signal);
+  color: var(--brand-abyss);
+  box-shadow: none;
+}
+
+.primary-action:hover:not(:disabled),
+.quick-sail-action:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  color: var(--brand-abyss);
+}
+
+.secondary-action,
+.quiet-action {
+  background: var(--color-surface-muted);
+}
+
+.danger {
+  border-color: var(--brand-blood);
+  background: var(--brand-crimson);
+  color: var(--brand-warm-white);
+}
+
+.lobby-divider,
+.sail-segments .active,
+.sail-segments .target {
+  background: var(--brand-signal);
+}
+
+.connection-overlay,
+.loading-overlay,
+.game-error,
+.match-overlay {
+  background: var(--color-overlay);
+  color: var(--color-text);
+}
+
+.loading-overlay span,
+.connection-overlay,
+.performance-overlay,
+.debug,
+.hud,
+.mobile-game-hud,
+.minimap {
+  font-family: var(--font-technical);
+}
+
+.loading-overlay progress::-webkit-progress-value,
+.charge-meter::-webkit-progress-value,
+.mobile-charge-ring::-webkit-progress-value {
+  background: var(--brand-signal);
+}
+
+.minimap,
+.hud-region,
+.mobile-hud-top-left,
+.mobile-hud-top-right,
+.mobile-joystick,
+.mobile-aim-fire {
+  border-color: color-mix(in srgb, var(--brand-rust) 70%, transparent);
+  border-radius: var(--shape-cut);
+  background: color-mix(in srgb, var(--brand-abyss) 88%, transparent);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--brand-abyss) 67%, transparent);
+  backdrop-filter: none;
+}
+
+.wind-details[data-wind-state="HEADWIND"],
+.mobile-wind[data-wind-state="HEADWIND"],
+.health-critical,
+.aim-readout {
+  color: var(--brand-signal);
+}
+
+.mobile-aim-fire {
+  border-color: var(--brand-signal);
+  background: color-mix(in srgb, var(--brand-crimson) 55%, var(--brand-abyss));
+}
+
+.high-contrast .hud-region,
+.high-contrast .minimap,
+.high-contrast .mobile-hud-top-left,
+.high-contrast .mobile-hud-top-right {
+  border-color: var(--brand-warm-white);
+  background: var(--brand-abyss);
+  color: var(--brand-warm-white);
+}
+
+@keyframes brand-sink-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-50% - 0.75rem));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%);
   }
 }

@@ -27,12 +27,11 @@ const spanish: Record<string, string> = {
   "Enter a room code.": "Escribe un código de sala.",
   "Room code must be six valid characters.":
     "El código de sala debe tener seis caracteres válidos.",
-  "Tidefire · naval arena": "Tidefire · arena naval",
-  "A Renaissance Dark-Fantasy Naval Arena":
-    "Una arena naval renacentista de fantasía oscura",
-  "Master the wind. Command the cannon. Survive the cursed sea.":
-    "Domina el viento. Controla el cañón. Sobrevive al mar maldito.",
+  "Valparaíso · cursed naval arena": "Valparaíso · arena naval maldita",
+  "Rust, black water, and bad decisions":
+    "Óxido, agua negra y malas decisiones",
   "Captain name": "Nombre del capitán",
+  Captain: "Capitán",
   "Room code": "Código de sala",
   "ROOM CODE": "CÓDIGO DE SALA",
   sea: "mar",
@@ -45,6 +44,10 @@ const spanish: Record<string, string> = {
   "Connecting…": "Conectando…",
   "Create Private Arena": "Crear arena privada",
   "Join Arena": "Unirse a la arena",
+  "Quick Sail": "Zarpar al tiro",
+  "Create Custom Match": "Crear partida a la pinta",
+  "Custom Match": "Partida a la pinta",
+  "Join Room": "Entrar con código",
   "New patrol": "Nueva patrulla",
   "Join by room code": "Unirse con código de sala",
   "Sea conditions": "Condiciones del mar",
@@ -83,8 +86,8 @@ const spanish: Record<string, string> = {
   "Return to chart": "Volver al mapa",
   "Raise and lower sails with Q and E. Use W/S to row, A/D to steer, and hold the primary mouse button to charge the cannon. Read the wind instrument, keep clear of islands, and use the tactical chart to track the arena.":
     "Sube y baja las velas con Q y E. Usa W/S para remar, A/D para girar y mantén pulsado el botón principal del ratón para cargar el cañón. Observa el instrumento de viento, evita las islas y usa el mapa táctico para seguir la arena.",
-  "Tidefire uses selected CC0 assets from Kenney’s Watercraft, Pirate, UI Audio, Interface Sounds, and Impact Sounds packs. Runtime provenance and modifications are documented in THIRD_PARTY_ASSETS.md.":
-    "Tidefire usa algunos recursos CC0 de los paquetes Watercraft, Pirate, UI Audio, Interface Sounds e Impact Sounds de Kenney. La procedencia y las modificaciones están documentadas en THIRD_PARTY_ASSETS.md.",
+  "A Pique uses selected CC0 and OFL assets. Runtime provenance and modifications are documented in THIRD_PARTY_ASSETS.md.":
+    "A Pique usa recursos seleccionados CC0 y OFL. La procedencia y las modificaciones están documentadas en THIRD_PARTY_ASSETS.md.",
   "Private room · {room}": "Sala privada · {room}",
   "Ready room": "Sala de preparación",
   "Check your loadout, then enter the arena when you are ready.":
@@ -102,7 +105,6 @@ const spanish: Record<string, string> = {
   "{count} captains connected": "{count} capitanes conectados",
   "You · ready": "Tú · listo",
   Connected: "Conectado",
-  "TIDEFIRE · NAVAL ARENA": "TIDEFIRE · ARENA NAVAL",
   "SAIL · Q / E": "VELA · Q / E",
   "R · recover": "R · recuperar",
   "Targets 0 · Water 0 · Islands 0": "Objetivos 0 · Agua 0 · Islas 0",
@@ -134,6 +136,7 @@ const spanish: Record<string, string> = {
   RELOADING: "RECARGANDO",
   BORDER: "LÍMITE",
   "hold click to charge": "mantén el clic para cargar",
+  "CANNON OVERHEATED · CHARGE LOST": "CAÑÓN RECALENTADO · CARGA PERDIDA",
   "Sail furled": "Vela recogida",
   "Half sail": "Media vela",
   "Full sail": "Vela desplegada",
@@ -155,7 +158,7 @@ const spanish: Record<string, string> = {
   "{count} captains": "{count} capitanes",
   "Targets {targets} · Water {water} · Islands {islands}":
     "Objetivos {targets} · Agua {water} · Islas {islands}",
-  "Battle stations": "A puestos de combate",
+  "Que no te lleve la corriente.": "Que no te lleve la corriente.",
   "Match {round} begins in {remaining}":
     "La partida {round} comienza en {remaining}",
   Victory: "Victoria",
@@ -164,25 +167,30 @@ const spanish: Record<string, string> = {
   "Drawn waters": "Empate en aguas",
   "The arena is quiet. Ready to sail again?":
     "La arena está tranquila. ¿Listo para navegar de nuevo?",
+  "You sent everyone to the bottom.": "Mandaste a todos al fondo.",
+  "You went under.": "Te fuiste a pique.",
+  "Nobody came out looking good.": "Nadie quedó bien parado.",
+  "Another round, or did the sea teach you enough?":
+    "¿Otra vuelta o el mar ya te enseñó suficiente?",
   "Rematch requested · {votes}": "Revancha solicitada · {votes}",
   "Request rematch · {votes}": "Solicitar revancha · {votes}",
   "The arena could not be rendered": "No se pudo renderizar la arena",
   "Gameplay renderer": "Renderizador del juego",
   "Retry arena": "Reintentar arena",
   "Return to menu": "Volver al menú",
-  "Reading the captain’s charts": "Leyendo las cartas del capitán",
-  "Synchronizing the arena": "Sincronizando la arena",
-  "Raising the mast": "Izando el mástil",
-  "Preparing the cannon": "Preparando el cañón",
-  "Calling the wind": "Convocando al viento",
-  "Loading essential vessel assets": "Cargando recursos esenciales del barco",
+  "Checking whether the hull still floats": "Viendo si el casco todavía flota",
+  "Calling the cursed current": "Llamando a la corriente maldita",
+  "Tightening wet ropes": "Apretando cabos mojados",
+  "Loading the cannon badly": "Cargando el cañón a la mala",
+  "Pretending this was a good idea": "Fingiendo que esto fue buena idea",
+  "Loading what keeps the boat afloat": "Cargando lo que mantiene esto a flote",
   "One asset failed — using a safe visual fallback":
     "Un recurso falló; usando una alternativa visual segura",
   "The cursed waters are slow to answer — still loading":
     "Las aguas malditas tardan en responder; sigue cargando",
-  "Entering the cursed waters": "Entrando en las aguas malditas",
+  "Straight into the cursed current": "De cabeza a la corriente maldita",
   "Connection interrupted — reconnecting…":
-    "Conexión interrumpida; reconectando…",
+    "Hasta el internet se fue a pique. Reconectando…",
   "Tactical minimap": "Minimapa táctico",
   "Performance status": "Estado del rendimiento",
   "FPS -- · FRAME -- ms · RTT --": "FPS -- · CUADRO -- ms · RTT --",
@@ -404,8 +412,8 @@ const spanish: Record<string, string> = {
   "Copy unavailable": "No se puede copiar",
   "Leave arena": "Salir de la arena",
   "Rotate device": "Gira el dispositivo",
-  "Tidefire is designed for landscape play. Rotate your phone to command the ship.":
-    "Tidefire está diseñado para jugar en horizontal. Gira el teléfono para controlar el barco.",
+  "A Pique is designed for landscape play. Rotate your phone before the sea does it for you.":
+    "A Pique se juega en horizontal. Gira el teléfono antes que el mar te lo gire.",
   "ROTATE DEVICE TO SAIL": "GIRA EL DISPOSITIVO PARA NAVEGAR",
 };
 

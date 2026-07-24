@@ -8,6 +8,7 @@ import {
   SAIL_COLORS,
   sanitizePlayerLoadout,
   SECONDARY_COLORS,
+  TRIM_COLORS,
   WEAPON_FINISHES,
   type PlayerLoadoutSelection,
   type PresetColor,
@@ -201,6 +202,12 @@ export class WorkshopPanel {
       this.deckColors,
       this.selection.cosmeticProfile.secondaryColorId,
       "#9B7650",
+    );
+    this.addSelect(
+      panel,
+      "trimColorId",
+      "Trim color",
+      this.publicConfig?.customization.trimColors ?? TRIM_COLORS,
     );
     this.addSelect(
       panel,

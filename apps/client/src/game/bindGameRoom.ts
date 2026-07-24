@@ -7,6 +7,7 @@ import {
   type LatencyReplyMessage,
   type PowerupCollectedMessage,
   type ShotAcceptedMessage,
+  type ShotRejectedMessage,
   type WorldState,
 } from "@game/protocol";
 import type { BoatInputManager } from "../input/naval/BoatInputManager";
@@ -153,10 +154,16 @@ export function bindGameRoom(context: GameRoomBindingContext) {
         }
       },
     ),
-    room.onMessage(NAVAL_SERVER_MESSAGE.SHOT_REJECTED, () => {
-      const boat = room.state.players.get(room.sessionId);
-      if (boat) playSpatial("shot-rejected", boat.x, boat.z);
-    }),
+    room.onMessage(
+      NAVAL_SERVER_MESSAGE.SHOT_REJECTED,
+      (event: ShotRejectedMessage) => {
+        weapon.rejected(event.clientShotSequence, event.penaltySeconds);
+        if (event.reason === "CANNON OVERHEATED")
+          hud.showFeedback(t("CANNON OVERHEATED · CHARGE LOST"));
+        const boat = room.state.players.get(room.sessionId);
+        if (boat) playSpatial("shot-rejected", boat.x, boat.z);
+      },
+    ),
     room.onMessage(
       NAVAL_SERVER_MESSAGE.WATER_IMPACT,
       (event: { x: number; y: number; z: number }) => {

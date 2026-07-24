@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" role="img" aria-labelledby="title">
+  <title id="title">A Pique compact logo concept</title>
+  <rect width="300" height="300" fill="#070709"/>
+  <path d="M44 230 126 40h50l80 190h-59l-12-38h-73l-14 38Zm84-85h42l-21-61Z" fill="#EEE6DF"/>
+  <path d="M145 30h14v190h-14zM159 30l51 37h-51zM25 167h250" fill="#F42C1D" stroke="#F42C1D" stroke-width="8"/>
+  <path d="M215 223c30 17 39 35 25 48 31-5 42-26 20-55" fill="none" stroke="#EEE6DF" stroke-width="10"/>
+</svg>

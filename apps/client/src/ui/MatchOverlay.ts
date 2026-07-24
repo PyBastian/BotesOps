@@ -54,7 +54,7 @@ export class MatchOverlay {
         1,
         Math.ceil(state.matchCountdownEndsAt - state.simulationTime),
       );
-      this.title.textContent = t("Battle stations");
+      this.title.textContent = t("Que no te lleve la corriente.");
       this.copy.textContent = t("Match {round} begins in {remaining}", {
         round: state.matchRound,
         remaining,
@@ -64,15 +64,14 @@ export class MatchOverlay {
       this.leave.hidden = true;
       return;
     }
-    const winner = state.players.get(state.winnerId);
     this.title.textContent = state.winnerId
-      ? winner?.id === localId
-        ? t("Victory")
-        : t("{name} wins", {
-            name: winner?.displayName ?? t("Enemy captain"),
-          })
-      : t("Drawn waters");
-    this.copy.textContent = t("The arena is quiet. Ready to sail again?");
+      ? state.winnerId === localId
+        ? t("You sent everyone to the bottom.")
+        : t("You went under.")
+      : t("Nobody came out looking good.");
+    this.copy.textContent = t(
+      "Another round, or did the sea teach you enough?",
+    );
     this.renderScores(state);
     this.rematch.hidden = false;
     this.leave.hidden = false;

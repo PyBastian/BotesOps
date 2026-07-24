@@ -3,6 +3,7 @@ import {
   BASIC_CANNON,
   PROJECTILES,
   circleHitsBoat,
+  projectileHitsBoat,
   createOceanConfig,
   sampleWaveIntensity,
   projectileStep,
@@ -326,6 +327,10 @@ describe("cannon and projectiles", () => {
     expect(next.velocityY).toBeLessThan(p.velocityY);
     expect(splashDamage(2, 10, 30)).toBeCloseTo(24);
     expect(circleHitsBoat(1, 0, { x: 0, z: 0 })).toBe(true);
+    const boat = { x: 0, y: 0, z: 0, width: 1.8, length: 4, mastHeight: 4.4 };
+    expect(projectileHitsBoat(0.7, 0.5, 0, boat, 0.25)).toBe(true);
+    expect(projectileHitsBoat(0, 3, -0.15, boat, 0.25)).toBe(true);
+    expect(projectileHitsBoat(0.7, 3, -0.15, boat, 0.25)).toBe(false);
   });
   it("validates settings and ammo", () => {
     expect(

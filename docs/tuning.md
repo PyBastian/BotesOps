@@ -1,6 +1,6 @@
 # Tuning and asset reference
 
-This is the quick reference for changing Tidefire without searching through
+This is the quick reference for changing A Pique without searching through
 the code. The source of truth is [`config/default.yaml`](../config/default.yaml);
 `config/development.yaml` and `config/production.yaml` only override values.
 

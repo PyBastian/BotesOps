@@ -8,6 +8,7 @@ import type {
   CustomizationPreviewRenderer,
   PreviewConfiguration,
 } from "../rendering/CustomizationPreviewRenderer";
+import { BRAND_COLORS } from "../styles/brandTokens";
 
 export class MenuScene {
   readonly element = document.createElement("div");
@@ -177,9 +178,9 @@ export class MenuScene {
       (this.forceReducedMotion || this.reducedMotion.matches ? 0 : now) * 0.001;
     const horizon = this.height * 0.58;
     const sky = context.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, "#05070d");
-    sky.addColorStop(0.55, "#102331");
-    sky.addColorStop(1, "#31505b");
+    sky.addColorStop(0, BRAND_COLORS.abyss);
+    sky.addColorStop(0.68, BRAND_COLORS.smoke);
+    sky.addColorStop(1, BRAND_COLORS.mutedText);
     context.fillStyle = sky;
     context.fillRect(0, 0, this.width, horizon);
 
@@ -194,9 +195,9 @@ export class MenuScene {
       moonY,
       moonR * 2.5,
     );
-    glow.addColorStop(0, "#d9e8dfcc");
-    glow.addColorStop(0.28, "#a7c9ca55");
-    glow.addColorStop(1, "#6fa2ac00");
+    glow.addColorStop(0, `${BRAND_COLORS.signal}cc`);
+    glow.addColorStop(0.28, `${BRAND_COLORS.blood}55`);
+    glow.addColorStop(1, `${BRAND_COLORS.crimson}00`);
     context.fillStyle = glow;
     context.fillRect(
       moonX - moonR * 3,
@@ -204,22 +205,26 @@ export class MenuScene {
       moonR * 6,
       moonR * 6,
     );
-    context.fillStyle = "#d9dfd2";
+    context.fillStyle = BRAND_COLORS.signal;
     context.beginPath();
     context.arc(moonX, moonY, moonR, 0, Math.PI * 2);
     context.fill();
 
-    this.drawFortress(context, horizon);
+    this.drawPort(context, horizon);
     const sea = context.createLinearGradient(0, horizon, 0, this.height);
-    sea.addColorStop(0, "#173b49");
-    sea.addColorStop(0.35, "#092534");
-    sea.addColorStop(1, "#030b12");
+    sea.addColorStop(0, BRAND_COLORS.smoke);
+    sea.addColorStop(0.35, BRAND_COLORS.abyss);
+    sea.addColorStop(1, BRAND_COLORS.abyss);
     context.fillStyle = sea;
     context.fillRect(0, horizon, this.width, this.height - horizon);
     context.lineWidth = 1;
     for (let row = 0; row < 13; row++) {
       const y = horizon + 8 + (row * (this.height - horizon)) / 13;
-      context.strokeStyle = `rgba(${95 + row * 3}, ${155 + row * 2}, ${170 + row * 2}, ${0.13 - row * 0.005})`;
+      context.strokeStyle = `${BRAND_COLORS.signal}${Math.round(
+        (0.13 - row * 0.005) * 255,
+      )
+        .toString(16)
+        .padStart(2, "0")}`;
       context.beginPath();
       for (let x = -20; x <= this.width + 20; x += 12) {
         const wave =
@@ -231,29 +236,26 @@ export class MenuScene {
       context.stroke();
     }
     this.drawShip(context, horizon, time);
-
-    const fog = context.createLinearGradient(0, horizon - 30, 0, this.height);
-    fog.addColorStop(0, "#b9d1cf10");
-    fog.addColorStop(0.45, "#7fa3a318");
-    fog.addColorStop(1, "#07101800");
-    context.fillStyle = fog;
-    context.fillRect(0, horizon - 30, this.width, this.height - horizon + 30);
   }
 
-  private drawFortress(context: CanvasRenderingContext2D, horizon: number) {
+  private drawPort(context: CanvasRenderingContext2D, horizon: number) {
     const x = this.width * 0.82;
-    context.fillStyle = "#081117";
+    context.fillStyle = BRAND_COLORS.abyss;
     context.fillRect(x, horizon - 72, this.width * 0.16, 72);
-    context.fillRect(x + 18, horizon - 122, 30, 122);
-    context.fillRect(x + 75, horizon - 96, 38, 96);
+    context.fillRect(x + 18, horizon - 112, 42, 112);
+    context.fillRect(x + 80, horizon - 88, 56, 88);
+    context.strokeStyle = BRAND_COLORS.abyss;
+    context.lineWidth = 8;
     context.beginPath();
-    context.moveTo(x + 12, horizon - 122);
-    context.lineTo(x + 33, horizon - 152);
-    context.lineTo(x + 54, horizon - 122);
-    context.fill();
-    context.fillStyle = "#c4864f";
-    context.fillRect(x + 29, horizon - 90, 5, 12);
-    context.fillRect(x + 89, horizon - 66, 6, 14);
+    context.moveTo(x - 15, horizon - 70);
+    context.lineTo(x + 38, horizon - 142);
+    context.lineTo(x + 105, horizon - 142);
+    context.moveTo(x + 38, horizon - 142);
+    context.lineTo(x + 38, horizon - 55);
+    context.stroke();
+    context.fillStyle = BRAND_COLORS.signal;
+    context.fillRect(x + 36, horizon - 105, 5, 12);
+    context.fillRect(x + 98, horizon - 58, 6, 14);
   }
 
   private drawShip(
@@ -267,29 +269,29 @@ export class MenuScene {
     context.save();
     context.translate(x, y);
     context.scale(scale, scale);
-    context.fillStyle = "#1c1312";
+    context.fillStyle = BRAND_COLORS.abyss;
     context.beginPath();
     context.moveTo(-155, -4);
     context.quadraticCurveTo(-95, 43, 112, 25);
     context.lineTo(166, -12);
     context.quadraticCurveTo(55, 9, -155, -4);
     context.fill();
-    context.strokeStyle = "#8f7442";
+    context.strokeStyle = BRAND_COLORS.rust;
     context.lineWidth = 3;
     context.stroke();
-    context.fillStyle = "#271a17";
+    context.fillStyle = BRAND_COLORS.smoke;
     context.fillRect(84, -40, 54, 35);
     context.strokeRect(84, -40, 54, 35);
     for (const mastX of [-42, 45]) {
-      context.strokeStyle = "#2a1a15";
+      context.strokeStyle = BRAND_COLORS.abyss;
       context.lineWidth = 7;
       context.beginPath();
       context.moveTo(mastX, 6);
       context.lineTo(mastX, mastX < 0 ? -164 : -127);
       context.stroke();
     }
-    context.fillStyle = "#b7ad91e8";
-    context.strokeStyle = "#4f332a";
+    context.fillStyle = `${BRAND_COLORS.warmWhite}e8`;
+    context.strokeStyle = BRAND_COLORS.rust;
     context.lineWidth = 2;
     context.beginPath();
     context.moveTo(-38, -151);
@@ -303,10 +305,10 @@ export class MenuScene {
     context.quadraticCurveTo(109, -103 + Math.sin(time * 0.8) * 2, 112, -59);
     context.quadraticCurveTo(79, -49, 50, -62);
     context.closePath();
-    context.fillStyle = "#6f2632dd";
+    context.fillStyle = `${BRAND_COLORS.blood}dd`;
     context.fill();
     context.stroke();
-    context.strokeStyle = "#8f7442";
+    context.strokeStyle = BRAND_COLORS.rust;
     context.lineWidth = 1.5;
     context.beginPath();
     context.moveTo(-42, -155);
@@ -314,9 +316,9 @@ export class MenuScene {
     context.moveTo(45, -125);
     context.lineTo(-146, -4);
     context.stroke();
-    context.fillStyle = "#d39a56";
+    context.fillStyle = BRAND_COLORS.signal;
     for (const lanternX of [-92, 108, 127]) {
-      context.shadowColor = "#e59b50";
+      context.shadowColor = BRAND_COLORS.signal;
       context.shadowBlur = 14;
       context.fillRect(lanternX, -15, 5, 7);
     }

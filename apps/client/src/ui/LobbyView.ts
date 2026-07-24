@@ -10,6 +10,7 @@ import type { LocalPlayerProfile } from "../profile/PlayerProfile";
 import { WorkshopPanel } from "./CustomizationView";
 import { MenuScene } from "./MenuScene";
 import { languageSelect, t } from "../i18n";
+import { BRAND_SLOGAN } from "../styles/brandTokens";
 const FALLBACK_PRESETS = {
   calm: 0.15,
   normal: 0.45,
@@ -22,6 +23,7 @@ export class LobbyView {
   private name = document.createElement("input");
   private code = document.createElement("input");
   private error = document.createElement("p");
+  private quickButton = document.createElement("button");
   private createButton = document.createElement("button");
   private joinButton = document.createElement("button");
   private preset = document.createElement("select");
@@ -33,6 +35,7 @@ export class LobbyView {
   constructor(
     initialCode: string,
     initialName: string,
+    quick: (name: string) => void,
     create: (name: string, settings: NavalRoomSettings) => void,
     join: (name: string, code: string) => void,
     private readonly publicConfig: PublicGameConfig | undefined,
@@ -70,16 +73,14 @@ export class LobbyView {
     card.className = "lobby-card";
     const eyebrow = document.createElement("span");
     eyebrow.className = "eyebrow";
-    eyebrow.textContent = t("Tidefire · naval arena");
+    eyebrow.textContent = t("Valparaíso · cursed naval arena");
     const title = document.createElement("h1");
-    title.textContent = "TIDEFIRE";
+    title.textContent = "A PIQUE";
     const subtitle = document.createElement("strong");
     subtitle.className = "menu-subtitle";
-    subtitle.textContent = t("A Renaissance Dark-Fantasy Naval Arena");
+    subtitle.textContent = t("Rust, black water, and bad decisions");
     const intro = document.createElement("p");
-    intro.textContent = t(
-      "Master the wind. Command the cannon. Survive the cursed sea.",
-    );
+    intro.textContent = BRAND_SLOGAN;
     this.name.placeholder = t("Captain name");
     this.name.value = initialName;
     this.name.maxLength = 20;
@@ -128,11 +129,18 @@ export class LobbyView {
     this.mapSize.className = "compact-input";
     this.name.className = "wide-input";
     this.code.className = "room-input";
-    this.createButton.textContent = t("Create Private Arena");
+    this.quickButton.textContent = t("Quick Sail");
+    this.quickButton.dataset.action = "quick-sail";
+    this.createButton.textContent = t("Create Custom Match");
     this.joinButton.textContent = t("Join Arena");
-    this.createButton.className = "primary-action";
+    this.quickButton.className = "primary-action quick-sail-action";
+    this.createButton.className = "secondary-action";
     this.joinButton.className = "secondary-action";
-    for (const button of [this.createButton, this.joinButton]) {
+    for (const button of [
+      this.quickButton,
+      this.createButton,
+      this.joinButton,
+    ]) {
       button.onpointerenter = () => {
         this.audio.unlock();
         this.audio.play("ui-hover", "ui");
@@ -153,6 +161,11 @@ export class LobbyView {
           publicConfig?.map.presets.standard?.islandCoverage ?? 0.1,
       });
     };
+    this.quickButton.onclick = () => {
+      const name = validateDisplayName(this.name.value);
+      if (!name.ok) return this.showError(name.error);
+      quick(name.value);
+    };
     this.createButton.onclick = createArena;
     this.joinButton.onclick = () => {
       const name = validateDisplayName(this.name.value),
@@ -171,12 +184,9 @@ export class LobbyView {
     mobileControls.textContent = t(
       "Left thumb: sail + steer · Right thumb: aim, charge, release",
     );
-    const createLabel = document.createElement("span");
-    createLabel.className = "form-label";
-    createLabel.textContent = t("New patrol");
-    const joinLabel = document.createElement("span");
-    joinLabel.className = "form-label";
-    joinLabel.textContent = t("Join by room code");
+    const nameLabel = document.createElement("span");
+    nameLabel.className = "form-label";
+    nameLabel.textContent = t("Captain");
     const settings = document.createElement("div");
     settings.className = "lobby-settings";
     settings.append(
@@ -200,6 +210,16 @@ export class LobbyView {
       ),
       this.mapSize,
     );
+    const customMatch = disclosure(t("Custom Match"));
+    customMatch.classList.add("lobby-disclosure");
+    customMatch.append(settings, this.createButton);
+    const joinRoom = disclosure(t("Join Room"));
+    joinRoom.classList.add("lobby-disclosure");
+    joinRoom.open = Boolean(initialCode);
+    const joinLabel = document.createElement("span");
+    joinLabel.className = "form-label";
+    joinLabel.textContent = t("Room code");
+    joinRoom.append(joinLabel, this.code, this.joinButton);
     const divider = document.createElement("div");
     divider.className = "lobby-divider";
     const menuActions = document.createElement("nav");
@@ -218,7 +238,7 @@ export class LobbyView {
     );
     const creditsDialog = this.infoDialog(
       t("Credits & Licenses"),
-      "Tidefire uses selected CC0 assets from Kenney’s Watercraft, Pirate, UI Audio, Interface Sounds, and Impact Sounds packs. Runtime provenance and modifications are documented in THIRD_PARTY_ASSETS.md.",
+      "A Pique uses selected CC0 and OFL assets. Runtime provenance and modifications are documented in THIRD_PARTY_ASSETS.md.",
     );
     const settingsDialog = this.settingsDialog();
     menuActions.append(howTo, settingsButton, credits);
@@ -228,14 +248,12 @@ export class LobbyView {
       subtitle,
       intro,
       menuActions,
-      createLabel,
+      nameLabel,
       this.name,
-      settings,
-      this.createButton,
+      this.quickButton,
       divider,
-      joinLabel,
-      this.code,
-      this.joinButton,
+      customMatch,
+      joinRoom,
       this.error,
       controls,
       mobileControls,
@@ -270,6 +288,7 @@ export class LobbyView {
     this.element.append(panel, howDialog, settingsDialog, creditsDialog);
   }
   setConnecting(value: boolean) {
+    this.quickButton.disabled = value;
     this.createButton.disabled = value;
     this.joinButton.disabled = value;
     this.error.textContent = value ? t("Connecting…") : "";
@@ -477,6 +496,14 @@ export class LobbyView {
     dialog.append(close);
     return dialog;
   }
+}
+
+function disclosure(label: string) {
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = label;
+  details.append(summary);
+  return details;
 }
 
 function button(label: string, action: () => void) {

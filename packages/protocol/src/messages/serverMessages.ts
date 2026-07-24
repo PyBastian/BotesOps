@@ -26,6 +26,7 @@ export interface ShotAcceptedMessage {
 export interface ShotRejectedMessage {
   clientShotSequence: number;
   reason: string;
+  penaltySeconds?: number;
 }
 export interface BoatLandImpactMessage {
   boatId: string;

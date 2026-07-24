@@ -26,7 +26,10 @@ import {
 import {
   DEFAULT_PLAYER_LOADOUT,
   HULL_COLORS,
+  ROPE_COLORS,
+  SAIL_COLORS,
   SECONDARY_COLORS,
+  TRIM_COLORS,
   WEAPON_FINISHES,
   presetValue,
   type BoatCosmeticProfile,
@@ -108,64 +111,58 @@ function woodTexture(color: number) {
 
 function woodMaterial(color: number, roughness = 0.88) {
   return new MeshStandardMaterial({
-    color: 0xffffff,
-    map: woodTexture(color),
+    color,
+    map: woodTexture(0xffffff),
     roughness,
     metalness: 0.02,
   });
 }
 
 let realisticWoodMaps:
-  | { map: Texture; normalMap: Texture; roughnessMap: Texture }
+  | { normalMap: Texture; roughnessMap: Texture }
   | undefined;
 
 function loadRealisticWoodMaps() {
   if (realisticWoodMaps || typeof document === "undefined")
     return realisticWoodMaps;
   const loader = new TextureLoader();
-  const map = loader.load("/assets/textures/wood/brown_planks_03_diff_1k.jpg");
   const normalMap = loader.load(
     "/assets/textures/wood/brown_planks_03_nor_gl_1k.jpg",
   );
   const roughnessMap = loader.load(
     "/assets/textures/wood/brown_planks_03_rough_1k.jpg",
   );
-  for (const texture of [map, normalMap, roughnessMap]) {
+  for (const texture of [normalMap, roughnessMap]) {
     texture.wrapS = RepeatWrapping;
     texture.wrapT = RepeatWrapping;
     texture.repeat.set(2.4, 2.4);
     texture.anisotropy = 4;
   }
-  map.colorSpace = SRGBColorSpace;
-  realisticWoodMaps = { map, normalMap, roughnessMap };
+  realisticWoodMaps = { normalMap, roughnessMap };
   return realisticWoodMaps;
 }
 
 let realisticMetalMaps:
-  | { map: Texture; normalMap: Texture; roughnessMap: Texture }
+  | { normalMap: Texture; roughnessMap: Texture }
   | undefined;
 
 function loadRealisticMetalMaps() {
   if (realisticMetalMaps || typeof document === "undefined")
     return realisticMetalMaps;
   const loader = new TextureLoader();
-  const map = loader.load(
-    "/assets/textures/metal/metal_plate_02/metal_plate_02_diff_1k.jpg",
-  );
   const normalMap = loader.load(
     "/assets/textures/metal/metal_plate_02/metal_plate_02_nor_gl_1k.png",
   );
   const roughnessMap = loader.load(
     "/assets/textures/metal/metal_plate_02/metal_plate_02_rough_1k.jpg",
   );
-  for (const texture of [map, normalMap, roughnessMap]) {
+  for (const texture of [normalMap, roughnessMap]) {
     texture.wrapS = RepeatWrapping;
     texture.wrapT = RepeatWrapping;
     texture.repeat.set(1.4, 1.4);
     texture.anisotropy = 4;
   }
-  map.colorSpace = SRGBColorSpace;
-  realisticMetalMaps = { map, normalMap, roughnessMap };
+  realisticMetalMaps = { normalMap, roughnessMap };
   return realisticMetalMaps;
 }
 
@@ -288,19 +285,6 @@ function emblemGlyph(id: string) {
   );
 }
 
-function sailColor(id: string) {
-  return (
-    {
-      BONE: 0xd9d1bd,
-      ASH: 0x999999,
-      STORM_BLUE: 0x446d7d,
-      MUTED_CRIMSON: 0x7b2636,
-      DARK_GREEN: 0x355f4a,
-      WEATHERED_BLACK: 0x15181d,
-    }[id] ?? 0xd9d1bd
-  );
-}
-
 function woodTone(id: string) {
   return (
     {
@@ -326,8 +310,7 @@ function sailTexture(profile: SailCosmeticProfile) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 160;
   const context = canvas.getContext("2d")!;
-  const color = new Color(sailColor(profile.sailColorId));
-  context.fillStyle = color.getStyle();
+  context.fillStyle = "#ffffff";
   context.fillRect(0, 0, 160, 160);
   context.globalAlpha = 0.28;
   context.strokeStyle = "#071724";
@@ -478,8 +461,7 @@ export class PlayerEntity {
       ),
       new MeshStandardMaterial({
         color: 0xd9d1bd,
-        emissive: 0x2a4247,
-        emissiveIntensity: 0.24,
+        emissive: 0x000000,
         roughness: 0.92,
         side: 2,
         transparent: true,
@@ -735,12 +717,21 @@ export class PlayerEntity {
     this.sailCosmetics = { ...sailProfile };
     const hullColor = colorValue(
       profile.hullColor,
-      presetValue(HULL_COLORS, profile.hullColorId, 0x5b3826),
+      presetValue(
+        this.publicConfig?.customization.hullColors ?? HULL_COLORS,
+        profile.hullColorId,
+        0x5b3826,
+      ),
     );
     const secondaryColor = presetValue(
-      SECONDARY_COLORS,
+      this.publicConfig?.customization.secondaryColors ?? SECONDARY_COLORS,
       profile.secondaryColorId,
       0xf5f2e9,
+    );
+    const trimColor = presetValue(
+      this.publicConfig?.customization.trimColors ?? TRIM_COLORS,
+      profile.trimColorId,
+      0xd5a85e,
     );
     const deckColor = colorValue(profile.deckColor, secondaryColor);
     const materialProfile = BOAT_MATERIAL_PROFILES.BALANCED_SKIF!;
@@ -763,7 +754,9 @@ export class PlayerEntity {
         const paintedColor =
           object.name === "Deck" || /deck|floor|plank/i.test(object.name)
             ? deckColor
-            : hullColor;
+            : /gunwale|trim|rail|rim|rudder/i.test(object.name)
+              ? trimColor
+              : hullColor;
         if ("roughness" in pbr)
           pbr.roughness = proceduralWood
             ? object.name === "Deck"
@@ -775,9 +768,6 @@ export class PlayerEntity {
         if ("envMapIntensity" in pbr)
           pbr.envMapIntensity = materialProfile.envMapIntensity;
         if (woodMaps && (!proceduralWood || woodSurface)) {
-          if (woodSurface && pbr.map && pbr.map !== woodMaps.map)
-            pbr.map.dispose();
-          pbr.map = woodMaps.map;
           pbr.normalMap = woodMaps.normalMap;
           pbr.roughnessMap = woodMaps.roughnessMap;
           pbr.color?.setHex(paintedColor);
@@ -797,7 +787,11 @@ export class PlayerEntity {
     const sailMaterial = this.sailMesh.material as MeshStandardMaterial;
     const sailBase = colorValue(
       sailProfile.sailColor,
-      sailColor(sailProfile.sailColorId),
+      presetValue(
+        this.publicConfig?.customization.sailColors ?? SAIL_COLORS,
+        sailProfile.sailColorId,
+        0xd9d1bd,
+      ),
     );
     sailMaterial.color.setHex(sailBase);
     if (this.customSailTextureKey) {
@@ -813,11 +807,11 @@ export class PlayerEntity {
       material.color.setHex(sailBase);
     const ropeColor = colorValue(
       sailProfile.ropeColor,
-      sailProfile.ropeColorId === "TARRED"
-        ? 0x25201d
-        : sailProfile.ropeColorId === "CRIMSON"
-          ? 0x7b2636
-          : 0xb99568,
+      presetValue(
+        this.publicConfig?.customization.ropeColors ?? ROPE_COLORS,
+        sailProfile.ropeColorId,
+        0xb99568,
+      ),
     );
     this.riggingMeshes.forEach((mesh) =>
       (mesh.material as MeshStandardMaterial).color.setHex(ropeColor),
@@ -841,7 +835,6 @@ export class PlayerEntity {
           !/wood|base/.test(materialKey) &&
           /cannon|barrel|collar|metal|iron|steel/.test(materialKey);
         if (metalMaps && isMetal) {
-          pbr.map = metalMaps.map;
           pbr.normalMap = metalMaps.normalMap;
           pbr.roughnessMap = metalMaps.roughnessMap;
           pbr.normalScale.set(0.34, 0.34);
@@ -908,6 +901,7 @@ export class PlayerEntity {
   }
 
   setState(player: PlayerState) {
+    const customization = player.customization;
     this.root.position.set(player.x, player.y, player.z);
     this.root.rotation.set(player.pitch, player.rotationY, player.roll, "YXZ");
     this.targetCannonYaw = player.cannonYaw;
@@ -928,30 +922,30 @@ export class PlayerEntity {
         hullPatternId: player.hullPatternId,
         emblemId: player.emblemId,
         weaponFinishId: player.weaponFinishId,
-        hullColor: player.hullColor || undefined,
-        deckColor: player.deckColor || undefined,
-        weaponColor: player.weaponColor || undefined,
+        hullColor: customization.hullColor || undefined,
+        deckColor: customization.deckColor || undefined,
+        weaponColor: customization.weaponColor || undefined,
       },
       {
         sailColorId: player.sailColorId,
         sailPatternId: player.sailPatternId,
         sailEmblemId: player.sailEmblemId,
         ropeColorId: player.ropeColorId,
-        sailColor: player.sailColor || undefined,
-        ropeColor: player.ropeColor || undefined,
-        customSail: player.customSailAssetId
+        sailColor: customization.sailColor || undefined,
+        ropeColor: customization.ropeColor || undefined,
+        customSail: customization.customSailAssetId
           ? {
-              assetId: player.customSailAssetId,
-              fit: player.customSailFit as SailImageFit,
-              scale: player.customSailScale,
-              offsetX: player.customSailOffsetX,
-              offsetY: player.customSailOffsetY,
-              rotation: player.customSailRotation,
-              mirrorX: player.customSailMirrorX,
-              mirrorY: player.customSailMirrorY,
-              opacity: player.customSailOpacity,
-              tint: player.customSailTint || undefined,
-              preserveColors: player.customSailPreserveColors,
+              assetId: customization.customSailAssetId,
+              fit: customization.customSailFit as SailImageFit,
+              scale: customization.customSailScale,
+              offsetX: customization.customSailOffsetX,
+              offsetY: customization.customSailOffsetY,
+              rotation: customization.customSailRotation,
+              mirrorX: customization.customSailMirrorX,
+              mirrorY: customization.customSailMirrorY,
+              opacity: customization.customSailOpacity,
+              tint: customization.customSailTint || undefined,
+              preserveColors: customization.customSailPreserveColors,
             }
           : undefined,
       },
@@ -1069,8 +1063,6 @@ export class PlayerEntity {
           simulationTime * (2.1 + Math.min(1.2, apparent.speed * 0.08)) +
             this.animationPhase * 1.3,
         );
-    sailMaterial.emissiveIntensity =
-      0.18 + response.pressure * 0.16 + response.luffAmount * 0.06;
     this.windPennant.visible = this.alive && apparent.speed > 0.35;
     this.windPennant.scale.set(
       -response.windSide * (0.72 + Math.min(0.9, apparent.speed * 0.075)),

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="A Pique icon">
+  <rect width="192" height="192" rx="18" fill="#070709"/>
+  <path d="M31 159 78 35h39l47 124h-38l-8-27H76l-9 27Zm56-60h21L98 65Z" fill="#EEE6DF"/>
+  <path d="M96 23h11v132H96zM107 23l34 27h-34z" fill="#F42C1D"/>
+  <path d="M18 116h156" stroke="#F42C1D" stroke-width="8"/>
+  <path d="M137 150c19 13 25 25 15 34 21-4 29-19 14-38" fill="none" stroke="#EEE6DF" stroke-width="8"/>
+</svg>

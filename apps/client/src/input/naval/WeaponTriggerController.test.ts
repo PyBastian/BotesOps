@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { triggerActions } from "./WeaponTriggerController";
+import {
+  triggerActions,
+  WeaponTriggerController,
+} from "./WeaponTriggerController";
 const edges = (pressed = false, released = false) => ({
   primaryJustPressed: pressed,
   primaryJustReleased: released,
@@ -26,4 +29,14 @@ describe("weapon trigger interpretation", () => {
       { type: "START", sequence: 6 },
       { type: "RELEASE", sequence: 6 },
     ]));
+  it("resets the matching charge and starts the server penalty cooldown", () => {
+    const weapon = new WeaponTriggerController(() => undefined);
+    weapon.update(edges(true) as never);
+
+    weapon.rejected(weapon.shotSequence, 1.25);
+
+    expect(weapon.charging).toBe(false);
+    expect(weapon.charge).toBe(0);
+    expect(weapon.reloading).toBe(true);
+  });
 });

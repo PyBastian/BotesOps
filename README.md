@@ -1,32 +1,32 @@
-# Tidefire
+# A Pique
 
-### Command the wind. Charge the cannon. Survive the cursed sea.
+### Que no te lleve la corriente maldita oe.
 
 <p align="center">
-  <img src="docs/visual-audit/gameplay-two-player-final.png" alt="Two captains meeting in a stormy Tidefire arena" width="100%" />
+  <img src="docs/visual-audit/gameplay-two-player-final.png" alt="Two captains meeting in the cursed A Pique arena" width="100%" />
 </p>
 
-Tidefire is a server-authoritative multiplayer naval arena built with TypeScript, Three.js, Colyseus, and a deterministic simulation core. Captains create private rooms, customize their skiff, read the wind, fight across procedural seas, sink, score, and respawn.
+A Pique is a server-authoritative Chilean multiplayer naval arena built with TypeScript, Three.js, Colyseus, and a deterministic simulation core. Captains create private rooms, patch their skiff, read the wind, fight across cursed procedural seas, sink, score, and respawn.
 
 The repository is intentionally production-shaped: the server owns the truth, the client predicts only its local boat, and every browser, network, render, audio, and UI resource has an explicit lifecycle.
 
 ## The experience
 
-| Private arenas                                                                   | Captain's workshop                                                                                  |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| <img src="docs/visual-audit/lobby-1440.png" alt="Tidefire lobby" width="100%" /> | <img src="docs/visual-audit/customization/default.png" alt="Tidefire boat workshop" width="100%" /> |
-| Create a room with sea, wind, map, and island settings.                          | Tune the boat, weapon, ammunition, colors, sail, emblem, and finish.                                |
+| Private arenas                                                                  | Captain's workshop                                                                                 |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| <img src="docs/visual-audit/lobby-1440.png" alt="A Pique lobby" width="100%" /> | <img src="docs/visual-audit/customization/default.png" alt="A Pique boat workshop" width="100%" /> |
+| Create a room with sea, wind, map, and island settings.                         | Tune the boat, weapon, ammunition, colors, sail, emblem, and finish.                               |
 
-| Ready room                                                                                 | Mobile command deck                                                                                               |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/visual-audit/rooms/staging.png" alt="Tidefire room staging" width="100%" /> | <img src="docs/visual-audit/mobile/gameplay-844x390.png" alt="Tidefire mobile landscape gameplay" width="100%" /> |
-| Inspect the loadout and crew before entering the arena.                                    | Landscape-first touch controls keep the center lane clear for combat.                                             |
+| Ready room                                                                                | Mobile command deck                                                                                              |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/visual-audit/rooms/staging.png" alt="A Pique room staging" width="100%" /> | <img src="docs/visual-audit/mobile/gameplay-844x390.png" alt="A Pique mobile landscape gameplay" width="100%" /> |
+| Inspect the loadout and crew before entering the arena.                                   | Landscape-first touch controls keep the center lane clear for combat.                                            |
 
 <details>
 <summary>Portrait devices are handled, too</summary>
 
 <p align="center">
-  <img src="docs/visual-audit/mobile/portrait-390x844.png" alt="Tidefire portrait rotation prompt" width="360" />
+  <img src="docs/visual-audit/mobile/portrait-390x844.png" alt="A Pique portrait rotation prompt" width="360" />
 </p>
 
 </details>
@@ -94,7 +94,7 @@ For phone testing on a LAN, point `VITE_GAME_SERVER_URL` at the host's LAN addre
 | Secondary click — precision zoom | `Precision`, `Zoom`, and `Recover` actions                  |
 | Wheel — camera distance          | In-game menu — scale, opacity, sensitivity, haptics, layout |
 
-Tidefire requests fullscreen landscape mode after arena entry when the browser allows it. Portrait play is blocked with a clear rotation prompt instead of presenting unusable controls.
+A Pique requests fullscreen landscape mode after arena entry when the browser allows it. Portrait play is blocked with a clear rotation prompt instead of presenting unusable controls.
 
 ## Verification
 
@@ -133,6 +133,7 @@ The current deployment intentionally uses one Colyseus process and ephemeral in-
 - [`docs/configuration.md`](docs/configuration.md) — configuration reference
 - [`docs/tuning.md`](docs/tuning.md) — brief value and asset tuning reference
 - [`docs/config-migration.md`](docs/config-migration.md) — configuration migration notes
+- [`docs/brand/brandbook.md`](docs/brand/brandbook.md) — A Pique identity, voice, logo, typography, color, motion, and usage
 - [`THIRD_PARTY_ASSETS.md`](THIRD_PARTY_ASSETS.md) — CC0 asset provenance and runtime policy
 - [`docs/visual-audit`](docs/visual-audit) — curated UI and rendering evidence
 
